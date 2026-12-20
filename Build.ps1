@@ -12,6 +12,7 @@ $flags = @('/nologo','/optimize+','/platform:x64','/codepage:65001','/warn:4','/
   '/r:System.Runtime.dll,System.Runtime.InteropServices.WindowsRuntime.dll',
   "/r:$env:WINDIR\System32\WinMetadata\Windows.Media.winmd",
   "/r:$env:WINDIR\System32\WinMetadata\Windows.Foundation.winmd")
+$flags += "/resource:$PSScriptRoot\LICENSE,LICENSE"
 $files = @(Get-ChildItem -Path 'Core/*.cs','Host/*.cs','Desktop/*.cs' | ForEach-Object { $_.FullName })
 Get-ChildItem 'Desktop/*.xaml' | ForEach-Object { $flags += "/resource:$($_.FullName),$($_.Name)" }
 & $compiler @flags /target:winexe /main:MarsV.Entry "/out:$out\MarsV.exe" @files
