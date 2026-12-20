@@ -1,0 +1,53 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Style TargetType="TextBlock">
+  <Setter Property="Foreground" Value="#193932"/>
+  <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+ </Style>
+ <Style TargetType="Button">
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Height" Value="38"/>
+  <Setter Property="Padding" Value="16,0"/>
+  <Setter Property="Background" Value="White"/>
+  <Setter Property="Foreground" Value="#20584A"/>
+  <Setter Property="BorderBrush" Value="#D7E4DF"/>
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Grid>
+      <Border CornerRadius="9" Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}"/>
+      <Border CornerRadius="9" x:Name="shade"/>
+      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="shade" Property="Background" Value="#130D5642"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="shade" Property="Background" Value="#300D5642"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="shade" Property="BorderBrush" Value="#F4AE4C"/><Setter TargetName="shade" Property="BorderThickness" Value="2"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+ <Style TargetType="Control" x:Key="Field">
+  <Setter Property="Height" Value="42"/><Setter Property="Padding" Value="12,0"/>
+  <Setter Property="FontSize" Value="15"/><Setter Property="Foreground" Value="#183F36"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="Control">
+     <Border x:Name="field" Background="#FBFCFB" CornerRadius="8" BorderThickness="1" BorderBrush="#CBDAD5">
+      <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="12,0"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsKeyboardFocusWithin" Value="True">
+       <Setter TargetName="field" Property="BorderBrush" Value="#178061"/>
+       <Setter TargetName="field" Property="Background" Value="#F3FBF8"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+ <Style TargetType="TextBox" BasedOn="{StaticResource Field}"/>
+ <Style TargetType="PasswordBox" BasedOn="{StaticResource Field}"/>
+</ResourceDictionary>

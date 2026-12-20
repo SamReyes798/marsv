@@ -1,0 +1,56 @@
+<Viewbox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Stretch="Fill" IsHitTestVisible="False">
+ <Canvas Width="1024" Height="192" ClipToBounds="True">
+  <Canvas.Resources>
+   <LinearGradientBrush x:Key="Lake" StartPoint="0,0" EndPoint=".1,1">
+    <GradientStop Color="#A9D8C9" Offset="0"/><GradientStop Color="#74BEAD" Offset="1"/>
+   </LinearGradientBrush>
+   <PathGeometry x:Key="Fir" Figures="M0,0 L-4,13 -2,12 -6,21 -3,19 -9,31 -5,30 -11,40 -6,39 -13,51 -8,50 -15,60 -1,58 -1,68 1,68 1,58 14,60 8,51 13,52 6,39 11,41 5,29 9,31 3,19 6,20 2,12 4,13Z"/>
+  </Canvas.Resources>
+  <Rectangle Width="1024" Height="192">
+   <Rectangle.Fill><LinearGradientBrush StartPoint="0.65,0" EndPoint="0.65,0.72"><GradientStop Color="#B4E0D9"/><GradientStop Color="#E3EFDB" Offset=".6"/><GradientStop Color="#FCEFCD" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
+  </Rectangle>
+  <Ellipse Width="148" Height="148" Fill="#3FFFEDB6" Canvas.Left="647" Canvas.Top="7"/>
+  <Ellipse Width="92" Height="92" Fill="#FFDA89" Canvas.Left="675" Canvas.Top="35"/>
+  <Path Fill="#CCFFF6DC" Data="M438,55 Q450,52 469,52 Q481,43 502,48 C511,28 550,27 561,49 Q581,48 588,55Z M798,37 Q810,33 823,33 C832,20 853,19 866,31 Q885,31 890,37Z"/>
+  <Path Fill="#9FCFC1" Data="M320,120 L463,57 514,81 572,58 Q583,52 597,58 L636,76 655,71 714,95 757,74 783,82 838,55 929,89 1024,39 1024,140 320,140Z"/>
+  <Path Fill="#77B7AB" Data="M309,130 L465,78 Q477,72 488,77 L552,93 607,82 Q618,79 628,83 L710,109 Q764,80 790,86 L856,56 Q874,48 896,56 L925,64 1024,28 1024,135Z"/>
+  <Path Fill="#50988E" Data="M408,134 L508,86 Q532,80 562,94 L597,106 638,103 689,119 731,121 775,109 804,109 902,68 981,83 1024,68 1024,140Z"/>
+  <Path Fill="#307E74" Data="M734,128 C757,122 783,121 799,115 L821,107 Q835,94 846,92 L899,90 957,83 1024,41 1024,147Z"/>
+  <Rectangle Canvas.Top="126" Width="1024" Height="66" Fill="{StaticResource Lake}"/>
+  <Path Fill="#FFF0BF" Opacity=".83" Data="M661,126 H769 L714,131 H748 L722,135 H674 L712,131Z M692,140 h44 l-34,2z M702,149 h45 l-43,2z M691,173 h72 l-51,3z"/>
+  <Path Stroke="#C9E4CD" StrokeThickness="1.5" Data="M586,152 h68 M643,146 h25 M755,133 h29 M804,138 h64 M771,178 h73 M613,172 h60 M747,156 h20"/>
+  <Path Fill="#70B2A1" Data="M276,132 C341,115 427,111 493,122 L610,136 675,137 608,144 511,146 409,159 318,185Z"/>
+  <Path Fill="#458D7E" Data="M319,78 C394,67 458,97 518,110 Q550,117 621,131 L570,134 439,128 330,145Z"/>
+  <Path Fill="#286F61" Data="M785,124 Q820,121 845,104 L870,89 899,85 925,84 948,73 1024,70 1024,129 920,126 852,129Z"/>
+  <Path Fill="#83A965" Data="M808,116 Q885,59 948,79 L982,89 920,91 878,96Z"/>
+  <Path Fill="#355F53" Data="M874,86 L881,49 895,49 901,86Z"/>
+  <Path Fill="#FFF9DD" Data="M876,86 L882,48 894,48 899,86Z"/>
+  <Path Fill="#FF9256" Data="M879,69 L880,60 895.5,60 897,69Z"/>
+  <Path Fill="#265853" Data="M886,86 v-8 a2.5,2.5 0 0 1 5,0 v8Z M878,48 h20 v3 h-20Z M881,46 v-9 h14 v9Z"/>
+  <Path Fill="#FFCE76" Data="M883,46 v-7 h4 v7Z M889,46 v-7 h4 v7Z"/>
+  <Path Fill="#DF663F" Data="M878,37 L888,29 898,37Z"/>
+  <Path Stroke="#204E44" StrokeThickness="1.5" Data="M888,32 v-7"/>
+  <Path Fill="#FFF4DB" Data="M901,84 v-10 l8,-7 8,7 v10Z"/>
+  <Path Fill="#CD613B" Data="M898,75 l11,-10 12,10Z"/>
+  <Path Fill="#245D55" Data="M906,84 v-6 h5 v6Z"/>
+  <Path Fill="#225D53" Data="{StaticResource Fir}" Canvas.Left="944" Canvas.Top="44" RenderTransform=".8,0,0,.7,0,0"/>
+  <Path Fill="#327163" Data="{StaticResource Fir}" Canvas.Left="927" Canvas.Top="56" RenderTransform=".5,0,0,.5,0,0"/>
+  <Path Fill="#1B655A" Data="{StaticResource Fir}" Canvas.Left="855" Canvas.Top="73" RenderTransform=".45,0,0,.4,0,0"/>
+  <Path Fill="#164F46" Data="M782,192 L842,176 878,167 911,139 Q928,127 947,124 L1024,93 1024,192Z"/>
+  <Path Fill="#236B5A" Data="{StaticResource Fir}" Canvas.Left="957" Canvas.Top="15" RenderTransform="1.7,0,0,2,0,0"/>
+  <Path Fill="#216552" Data="{StaticResource Fir}" Canvas.Left="995" Canvas.Top="-12" RenderTransform="2,0,0,2.7,0,0"/>
+  <Path Fill="#154F46" Data="{StaticResource Fir}" Canvas.Left="935" Canvas.Top="65" RenderTransform="1.3,0,0,1.4,0,0"/>
+  <Path Fill="#154F46" Data="{StaticResource Fir}" Canvas.Left="977" Canvas.Top="55" RenderTransform="1.6,0,0,1.7,0,0"/>
+  <Path Fill="#154F46" Data="{StaticResource Fir}" Canvas.Left="1019" Canvas.Top="12" RenderTransform="1.7,0,0,2,0,0"/>
+  <Path Fill="#154F46" Data="{StaticResource Fir}" Canvas.Left="904" Canvas.Top="116" RenderTransform=".8,0,0,.8,0,0"/>
+  <Path Fill="#123F3B" Data="M876,192 Q909,164 948,164 L1024,133 V192Z"/>
+  <Path Fill="#FFFFFA" Data="M722,151 L722,110 698,151Z"/>
+  <Path Fill="#F27D42" Data="M725,151 V122 L741,151Z"/>
+  <Path Fill="#225E50" Data="M694,153 H746 L740,159 H702Z"/>
+  <Path Fill="#E6EAC5" Data="M692,161 h55 l-9,2 h-38Z M704,166 h31 l-7,2h-12Z"/>
+  <Path Stroke="#276961" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M614,33 q7,-1 10,5 q2,-6 9,-7 M645,22 q5,0 7,4 q3,-5 7,-5 M645,46 q4,0 6,4 q3,-4 6,-4"/>
+  <Rectangle Width="633" Height="192">
+   <Rectangle.Fill><LinearGradientBrush StartPoint=".15,0" EndPoint="1,.08"><GradientStop Color="#E0F1EA"/><GradientStop Color="#DFF1EB" Offset=".36"/><GradientStop Color="#D9EDE6" Offset=".56"/><GradientStop Color="#00C9EADF" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
+  </Rectangle>
+ </Canvas>
+</Viewbox>
