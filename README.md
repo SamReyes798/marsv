@@ -1,5 +1,7 @@
 # MarsV 网站时间管理
 
+**简体中文** · [English](README.en.md)
+
 MarsV 是一款免费的 Windows 家庭上网时间管理工具。家长和孩子可以一起约定每天看多久，孩子也可以自己决定提前结束，攒小红花申请加时。
 
 [下载 MarsV 1.3.0 安装程序（Windows x64）](https://github.com/SamReyes798/marsv/releases/download/v1.3.0/MarsV-Setup-1.3.0-x64.exe) · [版本说明和 SHA-256 校验文件](https://github.com/SamReyes798/marsv/releases/tag/v1.3.0)
