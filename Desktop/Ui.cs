@@ -98,7 +98,7 @@ namespace MarsV
             win.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             win.FontFamily = new FontFamily(Family);
             win.FontSize=14;
-            win.Title = "MarsV  ·  网站时间管理";
+            win.Title = Lang.Pick("MarsV  ·  网站时间管理","MarsV · Website time limits");
             win.WindowStyle = WindowStyle.None;
             win.ResizeMode = desktop ? ResizeMode.CanMinimize : ResizeMode.NoResize;
             win.Background=Color("#FFFFFF");
@@ -117,10 +117,10 @@ namespace MarsV
         }
         internal static void Chrome(Canvas area, Window w, bool min=false)
         {
-            var b = Place(area,Tool("\uE8BB","关闭",w.Close),area.Width-47,10);
+            var b = Place(area,Tool("\uE8BB",Lang.Pick("关闭","Close"),w.Close),area.Width-47,10);
             Panel.SetZIndex(b,11);
             if (!min) return;
-            var m = Place(area,Tool("\uE921","最小化",()=> w.WindowState=WindowState.Minimized),area.Width-87,10);
+            var m = Place(area,Tool("\uE921",Lang.Pick("最小化","Minimize"),()=> w.WindowState=WindowState.Minimized),area.Width-87,10);
             Panel.SetZIndex(m,11);
         }
         internal static void Brand(Canvas area, double x, double y)

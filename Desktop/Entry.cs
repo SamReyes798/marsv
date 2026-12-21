@@ -9,14 +9,14 @@ using System.Windows;
 using System.Windows.Threading;
 
 [assembly: AssemblyProduct("MarsV")]
-[assembly: AssemblyTitle("MarsV 网站时间管理")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyTitle("MarsV")]
+[assembly: AssemblyVersion("1.4.2.0")]
 
 namespace MarsV
 {
     internal static class Entry
     {
-        const string Label="MarsV · 网站时间管理";
+        const string Label="MarsV";
         internal static Process Launch(string path,string flag,bool elevate=false)
         {
             var start=new ProcessStartInfo(path,flag) { UseShellExecute=true, WorkingDirectory=Path.GetDirectoryName(path) };
@@ -71,11 +71,12 @@ namespace MarsV
                 {
                     if (!Setup.Elevated) return Admin(file,flag);
                     if (!Setup.Running) Setup.Start();
+                    Lang.Use(Channel.Send(new Request { Action="status" }));
                     var dialog=new ActionWindow("uninstall") { WindowStartupLocation=WindowStartupLocation.CenterScreen };
                     dialog.ShowDialog();
                     if (dialog.Result==null) return 1;
                     Setup.Remove();
-                    MessageBox.Show("保护已停止，管理数据和服务已移除。重启电脑后会清除程序文件，届时可重新安装。",Label);
+                    MessageBox.Show(Lang.Pick("保护已停止，管理数据和服务已移除。重启电脑后会清除程序文件，届时可重新安装。","Protection has stopped. Settings, data and the service have been removed. Restart your PC to finish removing MarsV before reinstalling."),Label);
                     return 0;
                 }
                 if (flag=="--start" && Setup.Elevated) { Setup.Start(); return 0; }
@@ -92,7 +93,7 @@ namespace MarsV
                 return Desktop(app,flag=="--tray");
             }
             catch (Win32Exception e) { if (e.NativeErrorCode!=1223) MessageBox.Show(e.Message,Label); }
-            catch (Exception e) { MessageBox.Show("操作未完成。"+e.Message,Label,MessageBoxButton.OK,MessageBoxImage.Warning); }
+            catch (Exception e) { MessageBox.Show(Lang.Pick("操作未完成。","Operation failed. ")+Lang.Message(e.Message),Label,MessageBoxButton.OK,MessageBoxImage.Warning); }
             return 1;
         }
 
@@ -104,7 +105,10 @@ namespace MarsV
                 // Starting the panel also restores sampling if the separate agent was closed.
                 Launch(Setup.Exe,"--observe").Dispose();
                 if (!first) { open.Set(); return 0; }
+                var status=Channel.Send(new Request { Action="status" });
+                Lang.Use(status);
                 var panel=new Dashboard();
+                panel.Paint(status);
                 int ticks=0;
                 var command=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(400) };
                 command.Tick+=delegate

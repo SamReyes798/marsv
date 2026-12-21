@@ -2,6 +2,12 @@ using System.Collections.Generic;
 
 namespace MarsV
 {
+    internal static class Locale
+    {
+        internal const string Chinese = "zh-CN", English = "en-US";
+        internal static bool Supported(string code) { return code == Chinese || code == English; }
+    }
+
     internal sealed class Site
     {
         public string Id { get; set; }
@@ -24,6 +30,8 @@ namespace MarsV
     internal sealed class Request
     {
         public string Action { get; set; }
+        public string EditTicket { get; set; }
+        public string LocaleCode { get; set; }
         public string Password { get; set; }
         public string NewPassword { get; set; }
         public string Id { get; set; }
@@ -41,6 +49,9 @@ namespace MarsV
     internal sealed class Reply
     {
         public bool Ok { get; set; }
+        public string EditTicket { get; set; }
+        public bool EditExpired { get; set; }
+        public string LocaleCode { get; set; }
         public string Error { get; set; }
         public List<Site> Sites { get; set; }
         public int PauseSeconds { get; set; }

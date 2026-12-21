@@ -32,12 +32,21 @@ namespace MarsV
                 }
                 Preview(args[0]);
                 Console.WriteLine("PASS WPF rendering and password fields");
+                AddressTests.Run(Work("address"));
+                Console.WriteLine("PASS website address normalization, WPF add/edit, validation and local storage");
+                EditorTests.Run(Work("editor"));
+                Console.WriteLine("PASS wildcard rules, scoped editor access, expiry, revocation and password retry");
+                LanguageTests.Run(Work("language"),args[0]);
+                Console.WriteLine("PASS bilingual UI, password gate, live refresh, saved preference and quota continuity");
                 PipeTest();
                 Console.WriteLine("PASS native Windows pipe round trip");
                 SubmitTest();
                 Console.WriteLine("PASS WPF password rejection and authenticated retry");
                 RewardFlow.Run(Work("reward-windows"),null);
-                Console.WriteLine("PASS WPF reward rules, cancel, confirm, request, password rejection and approval");
+                Lang.Toggle();
+                try { RewardFlow.Run(Work("reward-windows-en"),null); }
+                finally { Lang.Toggle(); }
+                Console.WriteLine("PASS WPF reward rules, cancel, confirm, request, password rejection and approval in both languages");
                 ProbeTests.Run(Work("probe"));
                 Console.WriteLine("PASS browser probe");
                 MediaPauseTests.Run(Work("media"));
@@ -117,13 +126,22 @@ namespace MarsV
         {
             var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
             app.Resources=(ResourceDictionary)Ui.Xaml("Theme.xaml");
+            PreviewLanguage(output,false);
+            PreviewLanguage(output,true);
+            Lang.Use(new Reply { Ok=true, LocaleCode=Locale.Chinese });
+        }
+
+        static void PreviewLanguage(string output,bool english)
+        {
             var panel=new Dashboard(true);
+            if (english) output=Directory.CreateDirectory(Path.Combine(output,"en")).FullName;
             var b=new Site { Name="哔哩哔哩", Id="1", Domain="bilibili.com", Minutes=30, Seconds=1112 };
             var data=new Reply { Ok=true, Sites=new List<Site> {
                 b,
-                new Site { Name="知乎", Id="2", Domain="zhihu.com", Minutes=20, Seconds=946 },
+                new Site { Name=english ? "Zhihu" : "知乎", Id="2", Domain="zhihu.com", Minutes=20, Seconds=946 },
                 new Site { Name="YouTube", Id="3", Domain="youtube.com", Minutes=15, Seconds=900, Blocked=true }
             }, Day="20261220", CanFinish=true, Rewards=new RewardState { Flowers=3 } };
+            data.LocaleCode=english ? Locale.English : Locale.Chinese;
             panel.Paint(data);
             Save(panel.Usage,output,"Usage");
             Save(panel,output,"Dashboard");
@@ -138,16 +156,16 @@ namespace MarsV
             data.Sites.Clear(); panel.Paint(data);
             Save(new Welcome(),output,"Welcome");
             Save(new SettingsWindow(),output,"Settings");
-            foreach(string command in new[]{"settings","add","bonus","pause","resume","edit","delete","exit","uninstall","password"})
+            foreach(string command in new[]{"language","settings","add","bonus","pause","resume","edit","delete","exit","uninstall","password"})
             {
                 var win=new ActionWindow(command,b);
                 var frame=(Canvas)((Viewbox)win.Content).Child;
                 if (!frame.Children.OfType<PasswordBox>().Any()) throw new Exception("Missing password gate for "+command);
-                Save(win,Work("dialogs"),command);
+                Save(win,english ? output : Work("dialogs"),"Action-"+command);
             }
         }
 
-        static void Save(Window w,string directory,string name)
+        internal static void Save(Window w,string directory,string name)
         {
             var visual=(FrameworkElement)w.Content;
             var size=new Size(w.Width,w.Height);

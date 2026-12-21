@@ -11,6 +11,7 @@ namespace MarsV
     internal sealed class LocalState
     {
         public int Version { get; set; }
+        public string LocaleCode { get; set; }
         public PasswordVerifier Verifier { get; set; }
         public int Failures { get; set; }
         public long LockedUntil { get; set; }
@@ -19,7 +20,7 @@ namespace MarsV
         public List<Site> Sites { get; set; }
         public RewardState Rewards { get; set; }
 
-        public LocalState() { Rewards = new RewardState(); }
+        public LocalState() { Rewards = new RewardState(); LocaleCode = Locale.Chinese; }
 
         internal LocalState Copy()
         {
@@ -33,7 +34,7 @@ namespace MarsV
         {
             DateTime day;
             if (Version != 1 || Verifier == null || !Verifier.IsWellFormed() ||
-                Rewards == null || !Rewards.Valid() ||
+                !Locale.Supported(LocaleCode) || Rewards == null || !Rewards.Valid() ||
                 Sites == null || Sites.Count > SiteRules.MaxSites || Failures < 0 || Failures >= 5 ||
                 LockedUntil < 0 || LockedUntil > DateTime.MaxValue.Ticks ||
                 PausedUntil < 0 || PausedUntil > DateTime.MaxValue.Ticks ||

@@ -10,6 +10,55 @@ namespace MarsV
     {
         internal const int MaxSites = 100;
         internal const int MaxMinutes = 1440;
+        internal const string InvalidAddress = "网址不正确，请检查后重试。";
+
+        // Only parent input may be a pasted URL. Browser samples and hosts entries
+        // must still pass strict hostname validation without any corrections.
+        internal static string WebsiteDomain(string raw)
+        {
+            if (String.IsNullOrWhiteSpace(raw)) return null;
+            string input = raw.Trim();
+            if (input.Any(c => Char.IsWhiteSpace(c) || Char.IsControl(c) || c == '\\')) return null;
+            int start = 0;
+            foreach (string prefix in new[] { "https://", "http://", "htttp://", "//" })
+                if (input.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    start = prefix.Length;
+                    break;
+                }
+            int end = input.IndexOfAny(new[] { '/', '?', '#' }, start);
+            if (end < 0) end = input.Length;
+            if (end <= start || end - start > 512) return null;
+            string host = input.Substring(start, end - start);
+            int colon = host.IndexOf(':');
+            if (colon >= 0)
+            {
+                string port = host.Substring(colon + 1);
+                int n;
+                if (port.Length > 5 || !Int32.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out n)
+                    || n < 1 || n > 65535) return null;
+                host = host.Substring(0, colon);
+            }
+            string domain = RuleDomain(host);
+            if (domain == null) return null;
+            // Keep named subdomains such as live.example.com scoped to that site.
+            while (domain.StartsWith("www.", StringComparison.Ordinal) && domain.IndexOf('.', 4) >= 0)
+                domain = domain.Substring(4);
+            return domain;
+        }
+
+        // A leading wildcard is another spelling of a parent rule, never a browser hostname.
+        internal static string RuleDomain(string raw)
+        {
+            if (raw == null || raw.Length > 512) return null;
+            string domain = raw.Trim();
+            if (domain.StartsWith("*.", StringComparison.Ordinal))
+            {
+                domain = domain.Substring(2);
+                if (domain.Length == 0 || Char.IsWhiteSpace(domain[0])) return null;
+            }
+            return Domain(domain);
+        }
 
         internal static string Domain(string raw)
         {
@@ -64,10 +113,11 @@ namespace MarsV
                             : sites.Find(s => s.Id == request.Id);
             if (site == null) return "这个网站已不存在。";
             if (add && sites.Count >= MaxSites) return "最多可以设置 100 个网站。";
+            string domain = WebsiteDomain(request.Domain);
+            if (domain == null) return InvalidAddress;
             string name = (request.Name ?? "").Trim();
+            if (name.Length == 0) name = domain.Substring(0, Math.Min(40, domain.Length));
             if (!NameValid(name)) return "请输入 1 至 40 个字符的网站名称。";
-            string domain = Domain(request.Domain);
-            if (domain == null) return "只需填写域名，例如 bilibili.com。";
             if (Overlaps(sites, site, domain)) return "该域名或其子域已有使用规则。";
             if (request.Minutes < 1 || request.Minutes > MaxMinutes)
                 return "每日时长需为 1 至 1440 分钟。";

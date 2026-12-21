@@ -4,9 +4,11 @@
 
 MarsV is a free Windows app for families who share a PC. Set a daily time limit for each website, give your child a way to stop early, and let them earn red flowers they can trade for extra time with your approval.
 
-[Download MarsV 1.3.0 for Windows x64](https://github.com/SamReyes798/marsv/releases/download/v1.3.0/MarsV-Setup-1.3.0-x64.exe) · [Release notes and SHA-256 checksum](https://github.com/SamReyes798/marsv/releases/tag/v1.3.0)
+[Download MarsV 1.4.2 for Windows x64](https://github.com/SamReyes798/marsv/releases/download/v1.4.2/MarsV-Setup-1.4.2-x64.exe) · [Release notes and SHA-256 checksum](https://github.com/SamReyes798/marsv/releases/tag/v1.4.2)
 
-**The app and installer are in Simplified Chinese.** This guide pairs English instructions with the Chinese labels you’ll see on screen.
+**Switching languages**
+
+MarsV supports English and Simplified Chinese. Choose **English** in the top right during setup. After installation, right-click the MarsV tray icon, open **Settings** (系统设置) and select **English** or **简体中文** at the top. Confirm with your MarsV administrator password. The change takes effect immediately and survives a restart.
 
 ## How MarsV works
 
@@ -23,13 +25,13 @@ Stopping early earns a red flower. The whole PC can earn one flower per day, inc
 The examples below show a child with three flowers and a parent setting the reward at five flowers for ten extra minutes.
 
 <p align="center">
-  <img src="docs/child-view.png" width="44%" alt="Child’s view showing total time today, three of five red flowers, and the button to finish early">
-  <img src="docs/reward-settings.png" width="50%" alt="Parent settings showing five flowers for ten extra minutes on the next viewing day">
+  <img src="docs/child-view-en.png" width="44%" alt="Child’s view showing total time today, three of five red flowers, and the button to finish early">
+  <img src="docs/reward-settings-en.png" width="50%" alt="Parent settings showing five flowers for ten extra minutes on the next viewing day">
 </p>
 
 ### When can my child use the extra time?
 
-By default, five flowers unlock the option to **Request 10 minutes** (申请 10 分钟). You choose which site gets the extra time and enter your MarsV password to approve. MarsV deducts the flowers only after approval.
+By default, five flowers unlock the option to **Request 10 min** (申请 10 分钟). You choose which site gets the extra time and enter your MarsV password to approve. MarsV deducts the flowers only after approval.
 
 Suppose you approve ten extra minutes for Bilibili on Friday. Your child skips Saturday and watches again on Sunday. With the default settings, they get **40 minutes on Sunday** and return to 30 minutes on Monday. You can also choose to grant time on the day you approve the request.
 
@@ -37,14 +39,14 @@ Suppose you approve ten extra minutes for Bilibili on Friday. Your child skips S
 <summary>See how a child requests time and a parent reviews it</summary>
 
 <p align="center">
-  <img src="docs/time-request.png" width="44%" alt="Child’s view with all five flowers collected and a button to request ten minutes">
-  <img src="docs/parent-review.png" width="50%" alt="Parent review screen with a website selector, password field, and buttons to approve or decline">
+  <img src="docs/time-request-en.png" width="44%" alt="Child’s view with all five flowers collected and a button to request ten minutes">
+  <img src="docs/parent-review-en.png" width="50%" alt="Parent review screen with a website selector, password field, and buttons to approve or decline">
 </p>
 </details>
 
 ### Does my own browsing count too?
 
-Yes. MarsV tracks website use on the PC and can’t tell who is watching. Before watching a video yourself, open **Settings** and choose **Pause protection** (暂停保护). Set a duration and enter your password. Protection resumes automatically when the pause ends. You can resume it sooner with **Resume protection** (恢复保护).
+Yes. MarsV tracks website use on the PC and can’t tell who is watching. Before watching a video yourself, open **Settings** and choose **Pause** (暂停保护). Set a duration and enter your password. Protection resumes automatically when the pause ends. You can resume it sooner with **Resume** (恢复保护).
 
 Usage and rewards stay on your PC. Standalone video apps, ordinary background tabs, and some floating players fall outside what MarsV can reliably track or stop. See [What MarsV can detect and block](#what-marsv-can-detect-and-block).
 
@@ -52,7 +54,7 @@ Usage and rewards stay on your PC. Standalone video apps, ordinary background ta
 
 MarsV requires 64-bit Windows 10 or 11 and .NET Framework 4.8. Download the installer above or choose the `.exe` file on the [latest release page](https://github.com/SamReyes798/marsv/releases/latest). Double-click the file to begin. This release is unsigned, so Windows may show an unknown publisher warning.
 
-The first installation requires Windows administrator approval. Create a separate MarsV administrator password of 8 to 128 characters and select **Install and enable protection** (安装并开启保护). Store the password somewhere safe. This version has no online password recovery.
+The first installation requires Windows administrator approval. Create a separate MarsV administrator password of 8 to 128 characters and select **Install and start protection** (安装并开启保护). Store the password somewhere safe. This version has no online password recovery.
 
 A new installation starts with a 30-minute daily limit for Bilibili. If MarsV is already installed, running the installer opens your existing copy without upgrading it.
 
@@ -68,7 +70,7 @@ Right-click the MarsV icon in the notification area and open **Settings** (系�
 
 The option to finish early appears once the child has used a managed site that still has time left. You can also use **Give a flower** (手动送花) to recognize a day your child chose to skip watching. Both ways of earning a flower share the same daily limit. Flowers carry over without a daily streak.
 
-Your child can have one pending request at a time. In **Review requests** (兑换审批), choose the site and select **Approve** (批准兑换) or **Decline for now** (暂不批准). Saving rules, giving a flower, and reviewing a request each require the MarsV password. Declining, changing the reward terms, or disabling rewards clears the pending request without taking away flowers. Disabling rewards hides the child’s reward panel and preserves any approved time.
+Your child can have one pending request at a time. In **Requests** (兑换审批), choose the site and select **Approve** (批准兑换) or **Decline** (暂不批准). Saving rules, giving a flower, and reviewing a request each require the MarsV password. Declining, changing the reward terms, or disabling rewards clears the pending request without taking away flowers. Disabling rewards hides the child’s reward panel and preserves any approved time.
 
 **Next viewing day** (下一个观看日) saves the bonus for the first timed visit to the chosen site on a later date. **Day of approval** (批准当天) adds the time immediately. If your child has already finished for the day, a same-day bonus or manual extension reopens only the chosen site for the newly granted minutes.
 
@@ -76,11 +78,11 @@ Your child can have one pending request at a time. In **Review requests** (兑�
 
 Right-click the MarsV icon and select **Settings** (系统设置). Enter your MarsV password to view the website list and daily allowances. Close the parent panel when you’re done. Reopening it requires the password again.
 
-**Add a website** (添加网站). Enter a name, a domain such as `bilibili.com`, and a daily limit in minutes. Leave out the protocol, port, and path. The rule covers the domain and its subdomains. Editing a rule preserves time already used that day.
+**Add site** (添加网站). Paste a web link or type a domain, then set the daily limit in minutes. Leave the site name blank to use the domain. MarsV saves `www.bilibili.com`, `bilibili.com` and `*.bilibili.com` as `bilibili.com`, with one shared limit for the domain and all its subdomains. Enter `live.bilibili.com` to limit only that subdomain and its own subdomains. MarsV discards the scheme, port, path, query and fragment. Editing a rule preserves time already used that day.
 
 **Add time** (加时). Choose a preset or enter a number of minutes. A manual extension applies only to today. Daily allowances reset at midnight according to the PC’s local date.
 
-**Password protection.** Each change to a rule, extension, pause, manual restart of protection, password change, shutdown, or uninstall requires the app password. Five consecutive incorrect attempts trigger a 60-second lockout. Viewing usage and closing the child’s window require no password.
+**Password protection.** You can add and edit sites and daily limits for five minutes after opening Settings with your password. Saving does not extend this window. Closing Settings ends access immediately. If time runs out while editing, your entries stay in place while you enter your password again. Removing a site, adding time, pausing or resuming protection, changing the password, stopping protection and uninstalling each require your password. Five consecutive incorrect attempts trigger a 60-second lockout. Viewing usage and closing the child’s window require no password.
 
 **Stop protection** (安全与退出 → 停止保护并退出). This removes MarsV’s restrictions and stops its service. Opening MarsV again or restarting Windows starts the service again. Starting it manually may require Windows administrator approval.
 
@@ -92,17 +94,17 @@ MarsV counts time when it can identify a managed site in the foreground browser.
 
 MarsV samples the active local desktop session. It skips ordinary background tabs, unidentified windows, and time while the PC is locked or asleep. Switching windows can introduce about a second of variation. A sudden loss of power can lose the most recent few seconds of usage.
 
-The desktop component uses Windows UI Automation to send matching domains to the local service. MarsV stores rules, time, rewards, requests, pause status, and password verification data. It does not save full browsing histories, video titles, or page contents. Password verification uses a random salt and 600,000 iterations of PBKDF2-HMAC-SHA256.
+The desktop component uses Windows UI Automation to send matching domains to the local service. MarsV stores your language preference, rules, time, rewards, requests, pause status, and password verification data. It does not save full browsing histories, video titles, or page contents. Password verification uses a random salt and 600,000 iterations of PBKDF2-HMAC-SHA256.
 
 When your child opens MarsV to finish early, the desktop component briefly remembers the most recently verified player in memory. It rechecks the window, process, page, media title, and service status before asking Windows to pause a uniquely matched session. If the match fails, background audio may continue. Returning to a restricted page triggers the foreground controls.
 
-At the daily limit, MarsV covers the restricted foreground page and requests a pause. For recognized Bilibili videos, series, live streams, and some YouTube pages, it may navigate that tab to a local blank page to unload the player and stop buffered playback. The browser stays open and the system volume stays unchanged. Unsaved input or playback position may be lost.
+At the daily limit, MarsV covers each identified restricted browser window, centers today’s usage in it and requests a pause. New windows share the same limit. Other sites remain available. For recognized Bilibili videos, series, live streams, and some YouTube pages, it may navigate that tab to a local blank page to unload the player and stop buffered playback. The browser stays open and the system volume stays unchanged. Unsaved input or playback position may be lost.
 
 In full screen, MarsV tries to verify the browser document when the address bar is hidden. For native picture-in-picture, it checks the original window, tab marker, browser, and floating player before closing the matching video window. After you grant time, go back or reopen the original page if needed and press play.
 
 The service also adds specific hostnames to the Windows hosts file. This applies across the PC. Coverage includes the main domain, common aliases, some observed subdomains, and common Bilibili live and short-link domains. Existing connections may remain open. Proxies, alternative DNS resolution, unlisted domains, multiple floating players, and missing browser accessibility or media information can limit enforcement.
 
-The parent panel, desktop monitor, and Windows service run separately. Closing the panel leaves the service running. If the monitor exits unexpectedly, the service attempts to restrict managed domains after about five seconds. Reopen MarsV to restore monitoring. If you see **Check status** (请检查), read the warning at the bottom of the parent panel. Windows administrators retain the ability to stop the service or remove files outside the app.
+The parent panel, desktop monitor, and Windows service run separately. Closing the panel leaves the service running. If the monitor exits unexpectedly, the service attempts to restrict managed domains after about five seconds. Reopen MarsV to restore monitoring. If you see **Check** (请检查), read the warning at the bottom of the parent panel. Windows administrators retain the ability to stop the service or remove files outside the app.
 
 ## Changes to Windows
 

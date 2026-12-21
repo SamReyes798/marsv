@@ -84,7 +84,7 @@ namespace MarsV
             }
         }
 
-        internal static void Install(string password)
+        internal static void Install(string password, string localeCode)
         {
             RequireElevation();
             if (!PasswordVerifier.Valid(password)) throw new ArgumentException("请设置 8 至 128 个字符的密码。");
@@ -116,7 +116,7 @@ namespace MarsV
                 Directory.CreateDirectory(Data, acl);
                 undo.Push(() => DeleteEmpty(Data));
                 CheckLocation(Data);
-                Engine.Create(Data, password);
+                Engine.Create(Data, password, localeCode);
                 undo.Push(() => File.Delete(StateFile));
                 File.Copy(Assembly.GetExecutingAssembly().Location, Exe, false);
                 undo.Push(() => File.Delete(Exe));
@@ -156,7 +156,7 @@ namespace MarsV
                 undo.Push(() => RemoveRegistration(true));
                 app.SetValue("UninstallString", UninstallCommand);
                 app.SetValue("DisplayName", Product);
-                app.SetValue("DisplayVersion", "1.3.0");
+                app.SetValue("DisplayVersion", typeof(Setup).Assembly.GetName().Version.ToString(3));
                 app.SetValue("DisplayIcon", "\"" + Exe + "\",0");
                 app.SetValue("InstallLocation", Folder);
                 app.SetValue("NoModify", 1);

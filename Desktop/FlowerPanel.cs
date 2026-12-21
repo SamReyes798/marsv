@@ -82,49 +82,53 @@ namespace MarsV
             bool stop=snapshot.CanFinish;
             int reserved=Reserved(snapshot);
             bool ended=rewards.FinishedToday && !stop && !Reopened(snapshot);
-            Ui.Place(this,Ui.Text("我的小红花",19,Ui.Ink,true),Left,22);
+            Ui.Place(this,Ui.Text(Lang.Pick("我的小红花","My red flowers"),19,Ui.Ink,true),Left,22);
             var count=Ui.Place(this,Ui.Text(rewards.Flowers.ToString(),22,"#CD3846",true),148,18);
             count.Width=268;
             count.TextAlignment=TextAlignment.Right;
-            count.Inlines.Add(new System.Windows.Documents.Run("  /  "+rewards.Goal+" 朵") {
+            count.Inlines.Add(new System.Windows.Documents.Run("  /  "+rewards.Goal+Lang.Pick(" 朵","")) {
                 FontSize=15,Foreground=Ui.Color(Ui.Muted),FontWeight=FontWeights.Normal
             });
             var newest=Progress(rewards.Flowers,rewards.Goal);
             if (bloom) FlowerArt.Bloom(newest);
 
-            string headline=ended ? "你做到了自己的约定！" :
-                pending ? "已申请 "+rewards.Minutes+" 分钟" :
-                ready ? "小红花集齐啦！" :
-                rewards.EarnedToday ? "今天收获了 1 朵小红花！" :
-                "再集 "+(rewards.Goal-rewards.Flowers)+" 朵，可申请 "+rewards.Minutes+" 分钟";
-            string detail=ended && pending ? "已申请 "+rewards.Minutes+" 分钟。" :
-                pending || ready ? "家长同意后，"+(rewards.Deferred ? "下次观看时" : "今天")+
-                "可以多看 "+rewards.Minutes+" 分钟。" :
-                reserved>0 ? "已有 "+reserved+" 分钟留给下个观看日。" :
-                rewards.EarnedToday ? "再集 "+(rewards.Goal-rewards.Flowers)+" 朵，可申请 "+rewards.Minutes+" 分钟。" :
-                "每天提前结束观看，可以得到 1 朵小红花。";
-            if (snapshot.Sites.Count==0) { headline="小红花等你来收集"; detail="还没有设置观看网站。"; }
+            int needed=rewards.Goal-rewards.Flowers;
+            string progress=Lang.Format("再集 {0} 朵，可申请 {1} 分钟",
+                needed==1 ? "1 more flower to request {1} min" : "{0} more flowers to request {1} min",needed,rewards.Minutes);
+            string headline=ended ? Lang.Pick("你做到了自己的约定！","You kept your promise!") :
+                pending ? Lang.Format("已申请 {0} 分钟","You asked for {0} min",rewards.Minutes) :
+                ready ? Lang.Pick("小红花集齐啦！","You reached your goal!") :
+                rewards.EarnedToday ? Lang.Pick("今天收获了 1 朵小红花！","You earned a flower today!") :
+                progress;
+            string detail=ended && pending ? Lang.Format("已申请 {0} 分钟。","You asked for {0} min.",rewards.Minutes) :
+                pending || ready ? Lang.Format("家长同意后，{0}可以多看 {1} 分钟。",
+                    "If approved, you’ll get {1} extra min {0}.",rewards.Deferred ?
+                    Lang.Pick("下次观看时","next time") : Lang.Pick("今天","today"),rewards.Minutes) :
+                reserved>0 ? Lang.Format("已有 {0} 分钟留给下个观看日。","You have {0} min saved for next time.",reserved) :
+                rewards.EarnedToday ? progress+Lang.Pick("。",".") :
+                Lang.Pick("每天提前结束观看，可以得到 1 朵小红花。","Stop early to earn a flower, up to one a day.");
+            if (snapshot.Sites.Count==0) { headline=Lang.Pick("小红花等你来收集","Your flowers are waiting"); detail=Lang.Pick("还没有设置观看网站。","No sites have been added yet."); }
             Center(headline,17,Ui.Ink,126,true);
             var message=Center(notice ?? detail,14,notice==null ? Ui.Muted : Ui.Danger,154);
             AutomationProperties.SetAutomationId(message,"FlowerMessage");
             if (busy)
             {
-                Center("正在提交…",15,Ui.Accent,207,true);
+                Center(Lang.Pick("正在提交…","Sending…"),15,Ui.Accent,207,true);
                 return;
             }
             if (stop)
-                ActionButton("FinishToday","今天就看到这里",Left,ready ? 188 : Lane,!ready,StartFinish);
+                ActionButton("FinishToday",Lang.Pick("今天就看到这里","I’m done for today"),Left,ready ? 188 : Lane,!ready,StartFinish);
             if (ready)
-                ActionButton("RequestReward","申请 "+rewards.Minutes+" 分钟",stop ? 228 : Left,stop ? 188 : Lane,true,Apply);
+                ActionButton("RequestReward",Lang.Format("申请 {0} 分钟","Request {0} min",rewards.Minutes),stop ? 228 : Left,stop ? 188 : Lane,true,Apply);
             if (!stop && !ready)
             {
-                string status=pending ? "正在等家长确认" :
-                    snapshot.PauseSeconds>0 ? "已暂停计时" :
-                    Reopened(snapshot) ? "今天还可以继续观看" :
-                    rewards.FinishedToday ? "今天就到这里，明天见！" :
-                    snapshot.Sites.Count>0 && snapshot.Sites.All(s=>s.Blocked) ? "今天的观看时间已用完" :
-                    snapshot.Sites.Any(s=>s.Seconds>0) ? "这次观看已结束" :
-                    "今天还没有开始观看";
+                string status=pending ? Lang.Pick("正在等家长确认","Waiting for your parent") :
+                    snapshot.PauseSeconds>0 ? Lang.Pick("已暂停计时","Timer paused") :
+                    Reopened(snapshot) ? Lang.Pick("今天还可以继续观看","You can watch more today") :
+                    rewards.FinishedToday ? Lang.Pick("今天就到这里，明天见！","All done. See you tomorrow!") :
+                    snapshot.Sites.Count>0 && snapshot.Sites.All(s=>s.Blocked) ? Lang.Pick("今天的观看时间已用完","You’ve used all your time today") :
+                    snapshot.Sites.Any(s=>s.Seconds>0) ? Lang.Pick("这次观看已结束","You’ve finished watching") :
+                    Lang.Pick("今天还没有开始观看","You haven’t watched anything today");
                 var mark=Ui.Place(this,Ui.Box(Lane,46,"#F0F7F3",11),Left,ActionsTop);
                 var label=Ui.Text(status,15,"#3E7362",true);
                 label.HorizontalAlignment=HorizontalAlignment.Center;
@@ -168,12 +172,12 @@ namespace MarsV
         {
             bool earned=snapshot.Rewards.EarnedToday;
             Ui.Place(this,FlowerArt.Create(59,true),192.5,15);
-            Center("今天就看到这里吗？",21,Ui.Ink,79,true);
-            Center("确认后，今天所有受管网站都会停播，也不能再打开。",15,Ui.Ink,119);
-            Center(earned ? "今天已经领过小红花了，这次不会再得一朵。" :
-                "剩余时间不再保留，你会得到 1 朵小红花。",14,Ui.Muted,148);
-            ActionButton("CancelFinish","再想想",Left,144,false,()=>CancelConfirmation());
-            ActionButton("ConfirmFinish","确认结束",184,232,true,()=>
+            Center(Lang.Pick("今天就看到这里吗？","Done for today?"),21,Ui.Ink,79,true);
+            Center(Lang.Pick("确认后，今天所有受管网站都会停播，也不能再打开。","All sites with limits will stop and stay closed today."),15,Ui.Ink,119);
+            Center(earned ? Lang.Pick("今天已经领过小红花了，这次不会再得一朵。","You’ve already earned today’s flower.") :
+                Lang.Pick("剩余时间不再保留，你会得到 1 朵小红花。","You’ll give up your remaining time and earn a flower."),14,Ui.Muted,148);
+            ActionButton("CancelFinish",Lang.Pick("再想想","Let me think"),Left,144,false,()=>CancelConfirmation());
+            ActionButton("ConfirmFinish",Lang.Pick("确认结束","Confirm"),184,232,true,()=>
             {
                 if (busy || !confirming || !snapshot.CanFinish) return;
                 submit(new Request { Action="finish", Day=snapshot.Day });
@@ -199,6 +203,7 @@ namespace MarsV
         void ActionButton(string id,string text,int x,int width,bool primary,Action click)
         {
             var button=Ui.Place(this,Ui.Button(text,click,null,primary),x,ActionsTop);
+            if (Lang.English) button.Padding=new Thickness(6,0,6,0);
             button.Height=46;
             button.Width=width;
             ((TextBlock)button.Content).FontSize=16;

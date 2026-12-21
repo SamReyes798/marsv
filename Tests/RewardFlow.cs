@@ -29,7 +29,7 @@ namespace MarsV
         RewardFlow(string path,string profile)
         {
             this.profile=profile;
-            Engine.Create(path,secret);
+            Engine.Create(path,secret,Lang.Code);
             engine=new Engine(path);
             hosts=Path.Combine(path,"hosts");
             service=new Coordinator(engine,new SiteBlocker(hosts,delegate{}).Apply);
@@ -106,8 +106,8 @@ namespace MarsV
             var fields=Root(settings).Children.OfType<TextBox>().ToArray();
             fields[0].Text="1";
             fields[1].Text="3";
-            Click(settings,"批准当天");
-            await Submit(settings,"保存规则",secret);
+            Click(settings,Lang.Pick("批准当天","Day of approval"));
+            await Submit(settings,Lang.Pick("保存规则","Save rules"),secret);
             Ensure(settings.Result!=null && settings.Result.Rewards.Goal==1 &&
                 settings.Result.Rewards.Minutes==3 && !settings.Result.Rewards.Deferred,"terms");
             settings.Close();
@@ -153,7 +153,7 @@ namespace MarsV
             Click(child,"RequestReward");
             await Wait(()=>Status().Rewards.PendingId!=null,"request");
             var review=new RewardWindow(Status(),Send);
-            await Submit(review,"批准兑换",Guid.NewGuid().ToString("N"));
+            await Submit(review,Lang.Pick("批准兑换","Approve"),Guid.NewGuid().ToString("N"));
             Ensure(review.Result==null && Status().Rewards.Flowers==1 && Status().Sites.Single().Blocked,
                 "incorrect password accepted");
             if (profile!=null)
@@ -163,7 +163,7 @@ namespace MarsV
                 child.Hide();
                 review.Show();
             }
-            await Submit(review,"批准兑换",secret);
+            await Submit(review,Lang.Pick("批准兑换","Approve"),secret);
             var approved=Status();
             var site=approved.Sites.Single();
             Ensure(review.Result!=null && !site.Blocked && site.LimitSeconds-site.Seconds==180 &&

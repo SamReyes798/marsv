@@ -12,7 +12,8 @@ namespace MarsV
     // The cover has no actions. Only the normal window can display children's rewards.
     internal sealed class UsageWindow : Window
     {
-        readonly TextBlock amount;
+        readonly TextBlock amount, label;
+        string locale=Lang.Code;
         readonly Canvas page;
         readonly bool cover;
         readonly Func<Request,Reply> send;
@@ -31,7 +32,7 @@ namespace MarsV
             this.send=send;
             this.cover=cover;
             page=Ui.Frame(this,width,height);
-            Title="MarsV · 今日使用时长";
+            Title=Lang.Pick("MarsV · 今日使用时长","MarsV · Time today");
             page.ClipToBounds=true;
             // Frame the sailboat in the middle and let the sky blend into the reading area.
             Ui.Lake(page,-340,126,784,147,0);
@@ -41,7 +42,7 @@ namespace MarsV
             fill.GradientStops.Add(new GradientStop(Ui.Color("#E3F3EE").Color,.77));
             fill.GradientStops.Add(new GradientStop(Ui.Color("#00E3F3EE").Color,1));
             sky.Background=fill;
-            var label=Ui.Place(page,Ui.Text("今日使用时长",16,"#446C60",true),0,30);
+            label=Ui.Place(page,Ui.Text(Lang.Pick("今日使用时长","Time today"),16,"#446C60",true),0,30);
             label.Width=width;
             label.TextAlignment=TextAlignment.Center;
             amount=Ui.Place(page,Ui.Text("—",48,Ui.Ink,true),12,54);
@@ -50,7 +51,7 @@ namespace MarsV
             Typography.SetNumeralAlignment(amount,FontNumeralAlignment.Tabular);
             if (cover)
             {
-                Topmost=true;
+                // WindowCovers places this directly above its browser, below unrelated windows.
                 ShowActivated=false;
                 ShowInTaskbar=false;
                 WindowStartupLocation=WindowStartupLocation.Manual;
@@ -85,6 +86,21 @@ namespace MarsV
 
         internal void Paint(Reply reply)
         {
+            Lang.Use(reply);
+            if (locale!=Lang.Code)
+            {
+                locale=Lang.Code;
+                Title=Lang.Pick("MarsV · 今日使用时长","MarsV · Time today");
+                label.Text=Lang.Pick("今日使用时长","Time today");
+                lastSeconds=-1;
+                Reset();
+                if (!cover)
+                {
+                    var close=page.Children.OfType<Button>().Single();
+                    close.ToolTip=Lang.Pick("关闭","Close");
+                    System.Windows.Automation.AutomationProperties.SetName(close,(string)close.ToolTip);
+                }
+            }
             if (cover) { PaintTime(reply); return; }
             // Dashboard issues at most one status request at a time. Its previous read can
             // complete just after a successful action. Don't briefly re-enable that action.
@@ -169,13 +185,13 @@ namespace MarsV
             if (result==null || !result.Ok)
             {
                 string error=result==null ? null : result.Error;
-                if (String.IsNullOrEmpty(error) || error.Length>27) error="没能确认结果，请稍后再试。";
-                flowers.Paint(latest,false,error);
+                if (String.IsNullOrEmpty(error) || error.Length>27) error=Lang.Pick("没能确认结果，请稍后再试。","Please try again in a moment.");
+                flowers.Paint(latest,false,Lang.Message(error));
                 return;
             }
             if (result.Day!=request.Day || result.Rewards==null)
             {
-                flowers.Paint(latest,false,"日期已变更，请稍后再试。");
+                flowers.Paint(latest,false,Lang.Pick("日期已变更，请稍后再试。","It’s a new day. Please try again."));
                 return;
             }
             priorState=before;
@@ -189,9 +205,9 @@ namespace MarsV
             lastSeconds=seconds;
             if (seconds<0) { amount.Text="—"; return; }
             amount.Inlines.Clear();
-            if (seconds>=3600) Unit(seconds/3600,"小时");
-            Unit(seconds/60%60,"分");
-            Unit(seconds%60,"秒");
+            if (seconds>=3600) Unit(seconds/3600,Lang.Pick("小时","hr"));
+            Unit(seconds/60%60,Lang.Pick("分","min"));
+            Unit(seconds%60,Lang.Pick("秒","sec"));
         }
 
         void Unit(int value,string unit)

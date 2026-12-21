@@ -13,6 +13,7 @@ namespace MarsV
         private readonly object gate = new object();
         private readonly string file;
         private readonly Func<DateTimeOffset> clock;
+        private readonly EditorAccess editor;
         private LocalState state;
         private string activeId;
         private int unsavedSeconds;
@@ -21,20 +22,23 @@ namespace MarsV
 
         internal Engine(string directory) : this(directory, () => DateTimeOffset.Now) { }
 
-        internal Engine(string directory, Func<DateTimeOffset> clock)
+        internal Engine(string directory, Func<DateTimeOffset> clock, Func<long> milliseconds = null)
         {
+            editor = new EditorAccess(milliseconds);
             this.clock = clock;
             file = Path.Combine(directory, FileName);
             state = LocalState.Read(file);
             Advance(clock());
         }
 
-        internal static void Create(string directory, string password)
+        internal static void Create(string directory, string password, string localeCode = Locale.Chinese)
         {
+            if (!Locale.Supported(localeCode)) throw new ArgumentException("不支持此语言。");
             string target = Path.Combine(directory, FileName);
             if (File.Exists(target)) throw new IOException("已设置管理员密码，不能重复初始化。");
             var initial = new LocalState {
                 Version = 1,
+                LocaleCode = localeCode,
                 Verifier = PasswordVerifier.Create(password),
                 Day = DayOf(DateTimeOffset.Now),
                 Sites = new List<Site> {
@@ -48,7 +52,7 @@ namespace MarsV
         internal static bool Matches(string host, string domain)
         {
             host = SiteRules.Domain(host);
-            domain = SiteRules.Domain(domain);
+            domain = SiteRules.RuleDomain(domain);
             return host != null && domain != null && SiteRules.Contains(host, domain);
         }
 
@@ -171,12 +175,22 @@ namespace MarsV
 
         internal Reply Handle(Request request)
         {
+            return Handle(request, 0, 0);
+        }
+
+        internal Reply Handle(Request request, int session, int pid)
+        {
             lock (gate)
             {
                 var now = clock();
                 Advance(now);
                 if (request == null) return Snapshot(now, "请求无效。");
                 if (request.Action == "status") return Snapshot(now, null);
+                if (request.Action == "closeSettings")
+                {
+                    if (editor.Accepts(request.EditTicket, session, pid)) editor.Clear();
+                    return new Reply { Ok = true };
+                }
                 // Neither child command can change terms, issue extra time or
                 // reset a parent's failed password attempts.
                 if (request.Action == "finish" || request.Action == "requestReward")
@@ -190,11 +204,16 @@ namespace MarsV
                 }
                 int wait = Remaining(state.LockedUntil, now);
                 if (wait > 0) return Snapshot(now, "请在 " + wait + " 秒后重试。");
-                if (!state.Verifier.Verify(request.Password))
+                bool editing = EditorAccess.IsEdit(request.Action);
+                bool useTicket = editing && !String.IsNullOrEmpty(request.EditTicket);
+                if (useTicket && !editor.Accepts(request.EditTicket, session, pid))
+                    return new Reply { EditExpired = true, Error = EditorAccess.Expired };
+                if (!useTicket && !state.Verifier.Verify(request.Password))
                 {
                     state.Failures++;
                     if (state.Failures >= 5)
                     {
+                        editor.Clear();
                         state.LockedUntil = now.AddSeconds(60).UtcTicks;
                         state.Failures = 0;
                     }
@@ -202,14 +221,22 @@ namespace MarsV
                     return Snapshot(now, state.Failures == 0 ? "密码错误，请在 60 秒后重试。" : "管理员密码不正确。");
                 }
                 var candidate = state.Copy();
-                candidate.Failures = 0;
-                candidate.LockedUntil = 0;
+                if (!useTicket)
+                {
+                    candidate.Failures = 0;
+                    candidate.LockedUntil = 0;
+                }
                 string error = Apply(candidate, request, now);
                 if (error != null) return Snapshot(now, error);
                 if (!Save(candidate)) return Snapshot(now, WriteFailed);
+                if (request.Action == "password" || request.Action == "exit" || request.Action == "uninstall")
+                    editor.Clear();
                 if (state.PausedUntil != 0 || !state.Sites.Any(s => s.Id == activeId && !Exhausted(s)))
                     activeId = null;
-                return Snapshot(now, null);
+                var result = Snapshot(now, null);
+                if (request.Action == "settings" || (editing && !useTicket))
+                    result.EditTicket = editor.Open(session, pid);
+                return result;
             }
         }
 
@@ -217,6 +244,10 @@ namespace MarsV
         {
             switch (request.Action)
             {
+                case "language":
+                    if (!Locale.Supported(request.LocaleCode)) return "不支持此语言。";
+                    candidate.LocaleCode = request.LocaleCode;
+                    break;
                 case "rewardSettings":
                 case "grantFlower":
                 case "approveReward":
@@ -259,6 +290,7 @@ namespace MarsV
         private Reply Snapshot(DateTimeOffset now, string error)
         {
             var result = new Reply {
+                LocaleCode = state.LocaleCode,
                 Sites = state.Sites.Select(s => s.Copy()).ToList(),
                 Rewards = state.Rewards.Copy(),
                 Day = state.Day,

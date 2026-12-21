@@ -43,7 +43,7 @@ namespace MarsV
             this.apply = apply;
         }
 
-        internal Reply Dispatch(Request r, int session, int console, long ms)
+        internal Reply Dispatch(Request r, int session, int console, long ms, int clientPid=0)
         {
             if (stopping || r == null) return new Reply { Error="服务正在停止或请求无效。" };
             if ((r.Action == "finish" || r.Action == "requestReward") && (session <= 0 || session != console))
@@ -69,8 +69,9 @@ namespace MarsV
             lock (writer)
             {
                 if (stopping) return new Reply { Error="服务正在停止。" };
-                var reply = engine.Handle(r);
+                var reply = engine.Handle(r,session,clientPid);
                 if (!reply.Ok) return reply;
+                if (r.Action=="closeSettings") return reply;
                 if (r.Action == "exit" || r.Action == "uninstall")
                 {
                     try
@@ -82,7 +83,9 @@ namespace MarsV
                     }
                     catch { previous=null; return new Reply { Error="未能保存记录或撤销网络规则，保护仍在运行。" }; }
                 }
-                return Report(ms, console, true, CurrentReading(ms, console));
+                var result=Report(ms, console, true, CurrentReading(ms, console));
+                result.EditTicket=reply.EditTicket;
+                return result;
             }
         }
 
@@ -214,10 +217,11 @@ namespace MarsV
             {
                 try
                 {
-                    int session = Channel.ClientSession(pipe);
+                    int clientPid;
+                    int session = Channel.ClientSession(pipe,out clientPid);
                     if (session < 1) return;
                     var req = Channel.Read<Request>(pipe,8192,2000);
-                    var reply = control.Dispatch(req, session, WTSGetActiveConsoleSessionId(),clock.ElapsedMilliseconds);
+                    var reply = control.Dispatch(req, session, WTSGetActiveConsoleSessionId(),clock.ElapsedMilliseconds,clientPid);
                     stop = reply.Ok && (req.Action == "exit" || req.Action == "uninstall");
                     Channel.Write(pipe,reply);
                 }

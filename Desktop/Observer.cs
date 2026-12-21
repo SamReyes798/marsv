@@ -4,26 +4,18 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
-using System.Windows.Interop;
 
 namespace MarsV
 {
     // Only this desktop-session component interacts with the active browser.
     internal sealed class Observer
     {
-        [StructLayout(LayoutKind.Sequential)]
-        struct Bounds { public int Left, Top, Right, Bottom; }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Bounds rect);
-        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr behind,
-            int x,int y,int cx,int cy,uint flags);
 
         readonly BrowserProbe probe=new BrowserProbe();
         readonly PictureTracker pictures=new PictureTracker();
         readonly Application app;
-        readonly UsageWindow notice=new UsageWindow(true);
-        readonly Stopwatch visible=new Stopwatch();
-        IntPtr lastWindow;
+        readonly WindowCovers covers=new WindowCovers();
         const string FinishSignal=@"Local\MarsV.Finish";
 
         // This is only a wake-up. A local signal never decides whether playback is blocked.
@@ -43,18 +35,6 @@ namespace MarsV
         Observer(Application app)
         {
             this.app=app;
-            notice.SourceInitialized+=delegate {
-                var source=(HwndSource)PresentationSource.FromVisual(notice);
-                source.AddHook(NoActivate);
-            };
-        }
-
-        static IntPtr NoActivate(IntPtr hwnd,int msg,IntPtr w,IntPtr l,ref bool handled)
-        {
-            // Clicking the cover must not steal focus from the browser and break detection.
-            if (msg!=0x21) return IntPtr.Zero;
-            handled=true;
-            return new IntPtr(4);
         }
 
         internal static int Run(Application app)
@@ -107,12 +87,12 @@ namespace MarsV
                         (picture==null || picture.Frame!=previous.Window)) previous.TryFinish(rules);
                 }
                 if (blocked) probe.StopPlayback(host,current);
-                app.Dispatcher.Invoke(()=>Update(probe.Window,host,blocked,rules));
-                int interval=650;
+                app.Dispatcher.Invoke(()=>covers.Update(probe.Window,probe.ProcessId,host,rules));
+                int interval=rules.Ok && rules.Sites.Any(s=>s.Blocked) ? 240 : 650;
                 if (current!=null)
                 {
                     int remaining=current.LimitSeconds-current.Seconds;
-                    interval=blocked ? 340 : remaining<=3 && rules.PauseSeconds==0 ? 95 : 460;
+                    interval=blocked ? 200 : remaining<=3 && rules.PauseSeconds==0 ? 95 : 460;
                 }
                 if (floating!=null && !floating.Blocked)
                     interval=Math.Min(interval,floating.LimitSeconds-floating.Seconds<=3 ? 95 : 400);
@@ -123,33 +103,5 @@ namespace MarsV
             app.Dispatcher.Invoke(()=>app.Shutdown());
         }
 
-        void Update(IntPtr browser,string host,bool blocked,Reply rules)
-        {
-            IntPtr front=GetForegroundWindow();
-            Bounds box;
-            if (blocked && browser!=IntPtr.Zero && browser==front && GetWindowRect(front,out box))
-            {
-                lastWindow=front;
-                visible.Restart();
-                int width=box.Right-box.Left, height=box.Bottom-box.Top;
-                int inset=Math.Min(112,Math.Max(0,height/4));
-                if (width<1 || height<1) return;
-                notice.Paint(rules);
-                if (!notice.IsVisible)
-                {
-                    notice.Left=box.Left; notice.Top=box.Top+inset;
-                    notice.Show();
-                }
-                SetWindowPos(new WindowInteropHelper(notice).Handle,new IntPtr(-1),box.Left,box.Top+inset,
-                    width,height-inset,0x0010);
-            }
-            else if (notice.IsVisible)
-            {
-                // Keep the reading briefly visible on the blank page after unloading the player.
-                if (front==lastWindow && String.IsNullOrEmpty(host) && visible.ElapsedMilliseconds<3500 &&
-                    rules.Ok && rules.PauseSeconds==0 && rules.Sites.Any(s=>s.Blocked)) return;
-                notice.Hide();
-            }
-        }
     }
 }

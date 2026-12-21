@@ -12,34 +12,79 @@ namespace MarsV
 {
     internal sealed class Dashboard : Window
     {
-        readonly Canvas page;
-        readonly TextBlock state, amount, counts, date, footer;
-        readonly StackPanel rows = new StackPanel();
+        Canvas page;
+        TextBlock state, amount, counts, date, footer;
+        StackPanel rows;
         readonly Dictionary<string,SiteRow> items = new Dictionary<string,SiteRow>();
         readonly DispatcherTimer refresh = new DispatcherTimer { Interval=TimeSpan.FromSeconds(1) };
-        readonly Button pause, rewards;
-        readonly Border rewardBadge;
-        readonly TextBlock rewardCount;
+        Button pause, rewards;
+        Border rewardBadge;
+        TextBlock rewardCount;
         Reply snapshot;
         readonly Forms.NotifyIcon tray;
         internal UsageWindow Usage { get; private set; }
         bool fetching, closing, modal, paused, connected;
-        string layout;
+        string layout, locale;
+        string editTicket;
+        readonly System.Diagnostics.Stopwatch editAge=new System.Diagnostics.Stopwatch();
 
         internal Dashboard(bool preview=false)
         {
             Usage=new UsageWindow();
+            Build();
+            if (preview) return;
+
+            var menu=new Forms.ContextMenuStrip();
+            menu.Items.Add("",null,delegate { BringUp(); });
+            menu.Items.Add("",null,delegate { OpenSettings(); });
+            tray=new Forms.NotifyIcon { Text="MarsV", Visible=true, ContextMenuStrip=menu,
+                Icon=System.Drawing.Icon.ExtractAssociatedIcon(Setup.Exe) };
+            UpdateMenu();
+            tray.DoubleClick += delegate { BringUp(); };
+            Usage.Closing += (s,e)=> { if (!closing) { e.Cancel=true; Usage.Hide(); } };
+            IsVisibleChanged += delegate { if (!IsVisible) LockEditor(); };
+            Closing += (s,e)=> { if (!closing) { e.Cancel=true; Hide(); } };
+            Closed += delegate { refresh.Stop(); tray.Visible=false; tray.Dispose(); };
+            refresh.Tick += delegate { if (IsVisible || Usage.IsVisible || snapshot==null || !snapshot.Ok) Poll(); };
+            refresh.Start();
+        }
+
+        void UpdateMenu()
+        {
+            if (tray==null) return;
+            tray.ContextMenuStrip.Items[0].Text=Lang.Pick("今日使用时长","Time today");
+            tray.ContextMenuStrip.Items[1].Text=Lang.Pick("系统设置","Settings");
+        }
+
+        void LockEditor()
+        {
+            var key=editTicket;
+            editTicket=null;
+            editAge.Reset();
+            if (key!=null) Task.Run(()=>Channel.Send(new Request { Action="closeSettings", EditTicket=key }));
+        }
+
+        void Build()
+        {
+            locale=Lang.Code;
+            rows=new StackPanel();
+            layout=null;
+            paused=false;
             page=Ui.Frame(this,1024,714,true);
-            Title="MarsV · 系统设置";
+            Title=Lang.Pick("MarsV · 系统设置","MarsV · Settings");
             Ui.Place(page,Ui.Box(1024,70,"White"),0,0);
             Ui.Place(page,Ui.Box(1024,1,Ui.Line),0,69);
             Ui.Brand(page,36,17);
             Ui.Place(page,Ui.Box(1,20,Ui.Line),173,25);
-            Ui.Place(page,Ui.Text("系统设置",15,Ui.Muted),194,24);
-            rewards=Ui.Place(page,Ui.Button("成长奖励",OpenRewards),546,16);
+            Ui.Place(page,Ui.Text(Lang.Pick("系统设置","Settings"),15,Ui.Muted),194,24);
+            var language=Ui.Place(page,Ui.Button(Lang.SwitchLabel,()=>Edit("language"),"\uE774",false,true),391,16);
+            language.Width=141;
+            language.ToolTip=Lang.Pick("切换显示语言","Change display language");
+            Panel.SetZIndex(language,11);
+            rewards=Ui.Place(page,Ui.Button(Lang.Pick("成长奖励","Rewards"),OpenRewards),546,16);
             rewards.Width=201;
-            rewards.Padding=new Thickness(8,0,8,0);
-            var label=Ui.Text("成长奖励",14,Ui.Ink,true);
+            rewards.Padding=new Thickness(5,0,5,0);
+            var label=Ui.Text(Lang.Pick("成长奖励","Rewards"),14,Ui.Ink,true);
             label.Margin=new Thickness(7,0,13,0);
             rewardBadge=Ui.Box(65,24,"#EAF6F0",7);
             rewardCount=Ui.Text("",12,Ui.Accent,true);
@@ -47,36 +92,37 @@ namespace MarsV
             rewardBadge.Child=rewardCount;
             rewards.Content=Ui.Row(FlowerArt.Create(23,true),label,rewardBadge);
             Panel.SetZIndex(rewards,11);
-            var manage=Ui.Place(page,Ui.Button("安全与退出",Settings,"\uE72E",false,true),764,16);
+            var manage=Ui.Place(page,Ui.Button(Lang.Pick("安全与退出","Security & exit"),Settings,"\uE72E",false,true),764,16);
+            manage.Padding=new Thickness(8,0,8,0);
             Panel.SetZIndex(manage,11);
             Ui.Place(page,Ui.Box(1,19,Ui.Line),911,25);
             Ui.Chrome(page,this,true);
             foreach (var b in page.Children.OfType<Button>().Where(b=>b.Width==36)) Canvas.SetTop(b,18);
 
             Ui.Lake(page,36,93,952,178);
-            Ui.Place(page,Ui.Text("今日使用时长",15,"#356859",true),66,118);
+            Ui.Place(page,Ui.Text(Lang.Pick("今日使用时长","Time today"),15,"#356859",true),66,118);
             amount=Ui.Place(page,Ui.Text("—",43,Ui.Ink,true),64,138);
-            counts=Ui.Place(page,Ui.Text("正在读取本机记录…",14,"#476B60"),66,211);
+            counts=Ui.Place(page,Ui.Text(Lang.Pick("正在读取本机记录…","Loading usage…"),14,"#476B60"),66,211);
             var panel=Ui.Place(page,Ui.Box(113,31,"#F1FAF5",16),211,114);
-            state=Ui.Text("连接中",13,Ui.Accent,true);
+            state=Ui.Text(Lang.Pick("连接中","Connecting"),13,Ui.Accent,true);
             var mark = Ui.Icon("\uEA18",Ui.Accent,15);
             mark.Margin=new Thickness(0,0,6,0);
             var group=Ui.Row(mark,state);
             group.HorizontalAlignment=HorizontalAlignment.Center;
             panel.Child=group;
 
-            Ui.Place(page,Ui.Text("网站限额",22,Ui.Ink,true),36,302);
-            date=Ui.Place(page,Ui.Text("",14,Ui.Muted),151,310);
-            pause=Ui.Place(page,Ui.Button("暂停保护",()=>Edit(paused ? "resume":"pause"),"\uE769"),716,298);
-            pause.Width=123;
-            var add=Ui.Place(page,Ui.Button("添加网站",()=>Edit("add"),"\uE710",true),851,298);
+            Ui.Place(page,Ui.Text(Lang.Pick("网站限额","Website limits"),22,Ui.Ink,true),36,302);
+            date=Ui.Place(page,Ui.Text("",14,Ui.Muted),Lang.English ? 202 : 151,310);
+            pause=Ui.Place(page,Ui.Button(Lang.Pick("暂停保护","Pause"),()=>Edit(paused ? "resume":"pause"),"\uE769"),716,298);
+            pause.Width=123; pause.Padding=new Thickness(5,0,5,0);
+            var add=Ui.Place(page,Ui.Button(Lang.Pick("添加网站","Add site"),()=>Edit("add"),"\uE710",true),851,298);
             add.Width=137;
             var list=Ui.Place(page,Ui.Box(952,295,"White",15,true),36,353);
             var grid=new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height=new GridLength(43) });
             grid.RowDefinitions.Add(new RowDefinition());
             var heads=new Canvas();
-            string[] headings={"网站","今日已用 / 额度","剩余时间 / 状态","管理"};
+            string[] headings={Lang.Pick("网站","Website"),Lang.Pick("今日已用 / 额度","Used today / Limit"),Lang.Pick("剩余时间 / 状态","Time left / Status"),Lang.Pick("管理","Actions")};
             int[] xs={24,294,592,781};
             for (int i=0;i<xs.Length;i++) Ui.Place(heads,Ui.Text(headings[i],13,Ui.Muted),xs[i],14);
             Ui.Place(heads,Ui.Box(950,1,Ui.Line),0,42);
@@ -88,19 +134,7 @@ namespace MarsV
             Ui.Place(page,Ui.Icon("\uE823",Ui.Muted,15),38,670);
             footer=Ui.Place(page,Ui.Text("",13,Ui.Muted),62,668);
             footer.Width=904;
-            if (preview) return;
-
-            var menu=new Forms.ContextMenuStrip();
-            menu.Items.Add("今日使用时长",null,delegate { BringUp(); });
-            menu.Items.Add("系统设置",null,delegate { OpenSettings(); });
-            tray=new Forms.NotifyIcon { Text="MarsV", Visible=true, ContextMenuStrip=menu,
-                Icon=System.Drawing.Icon.ExtractAssociatedIcon(Setup.Exe) };
-            tray.DoubleClick += delegate { BringUp(); };
-            Usage.Closing += (s,e)=> { if (!closing) { e.Cancel=true; Usage.Hide(); } };
-            Closing += (s,e)=> { if (!closing) { e.Cancel=true; Hide(); } };
-            Closed += delegate { refresh.Stop(); tray.Visible=false; tray.Dispose(); };
-            refresh.Tick += delegate { if (IsVisible || Usage.IsVisible) Poll(); };
-            refresh.Start();
+            UpdateMenu();
         }
 
         internal void BringUp()
@@ -143,48 +177,64 @@ namespace MarsV
         {
             if (fetching || modal || closing) return;
             fetching=true;
+            var before=snapshot;
             var reply=await Task.Run(()=>Channel.Send(new Request { Action="status" }));
             fetching=false;
-            if (!modal && !closing) Paint(reply);
+            // A completed settings dialog can have a newer snapshot than this pending read.
+            if (!modal && !closing && before==snapshot) Paint(reply);
         }
 
         internal void Paint(Reply r)
         {
+            if (r.Ok && r.EditTicket!=null)
+            {
+                editTicket=r.EditTicket;
+                editAge.Restart();
+                r.EditTicket=null;
+            }
+            Lang.Use(r);
+            if (locale!=Lang.Code) Build();
             Usage.Paint(r);
             connected=r.Ok;
             snapshot=r;
             var progress=r.Rewards;
             rewards.IsEnabled=connected && progress!=null;
             bool pending=rewards.IsEnabled && !String.IsNullOrEmpty(progress.PendingId);
-            rewardCount.Text=!rewards.IsEnabled ? "暂不可用" : pending ? "待审批" :
-                progress.Enabled ? progress.Flowers+" 朵" : "已关闭";
+            rewardCount.Text=!rewards.IsEnabled ? Lang.Pick("暂不可用","N/A") : pending ? Lang.Pick("待审批","Pending") :
+                progress.Enabled ? progress.Flowers+Lang.Pick(" 朵","") : Lang.Pick("已关闭","Off");
             rewardCount.Foreground=Ui.Color(pending ? "White" : Ui.Accent);
             rewardBadge.Background=Ui.Color(pending ? Ui.Danger : "#EAF6F0");
-            System.Windows.Automation.AutomationProperties.SetName(rewards,"成长奖励，"+rewardCount.Text);
+            System.Windows.Automation.AutomationProperties.SetName(rewards,Lang.Pick("成长奖励，","Rewards, ")+rewardCount.Text);
             if (!connected)
             {
-                state.Text="服务离线";
+                state.Text=Lang.Pick("服务离线","Offline");
                 footer.Foreground=Ui.Color(Ui.Danger);
-                footer.Text=r.Error;
+                footer.Text=Lang.Message(r.Error);
                 return;
             }
             bool changed=paused!=(r.PauseSeconds>0);
             paused=r.PauseSeconds>0;
-            state.Text=paused ? "已暂停" : String.IsNullOrEmpty(r.Warning) ? "保护中" : "请检查";
+            state.Text=paused ? Lang.Pick("已暂停","Paused") : String.IsNullOrEmpty(r.Warning) ? Lang.Pick("保护中","Active") : Lang.Pick("请检查","Check");
             state.Foreground=Ui.Color(paused || r.Warning!=null ? Ui.Danger : Ui.Accent);
-            if (changed) pause.Content=Ui.Text(paused?"恢复保护":"暂停保护",14,Ui.Accent);
-            date.Text=DateTime.Today.ToString("M 月 d 日  dddd",new System.Globalization.CultureInfo("zh-CN"));
+            if (changed)
+            {
+                string label=paused?Lang.Pick("恢复保护","Resume"):Lang.Pick("暂停保护","Pause");
+                pause.Content=Ui.Text(label,14,Ui.Accent);
+                System.Windows.Automation.AutomationProperties.SetName(pause,label);
+            }
+            date.Text=DateTime.Today.ToString(Lang.Pick("M 月 d 日  dddd","dddd, MMMM d"),System.Globalization.CultureInfo.GetCultureInfo(Lang.Code));
             int elapsed=r.Sites.Sum(s=>s.Seconds);
             amount.Inlines.Clear();
-            if (elapsed>=3600) Number(elapsed/3600,"小时");
-            Number(elapsed/60%60,"分钟");
-            if (elapsed<3600) Number(elapsed%60,"秒");
+            if (elapsed>=3600) Number(elapsed/3600,Lang.Pick("小时","hr"));
+            Number(elapsed/60%60,Lang.Pick("分钟","min"));
+            if (elapsed<3600) Number(elapsed%60,Lang.Pick("秒","sec"));
             int finished=r.Sites.Count(s=>s.Finished);
-            counts.Text=paused ? "将在 " + Time(r.PauseSeconds) + " 后自动恢复" :
-                "管理 " + r.Sites.Count + " 个网站     ·     " + r.Sites.Count(s=>s.Blocked && !s.Finished) + " 个已达限额" +
-                (finished>0 ? "     ·     "+finished+" 个主动结束" : "");
-            footer.Text=r.Warning ?? (finished>0 ? "主动结束后，点击「加时」可重新开放对应网站，已放弃的时间不返还。" :
-                "每天凌晨 00:00 重置额度，多个浏览器共享同一份时间。");
+            counts.Text=paused ? Lang.Format("将在 {0} 后自动恢复","Protection resumes in {0}",Time(r.PauseSeconds).TrimEnd()) :
+                Lang.Format("管理 {0} 个网站     ·     {1} 个已达限额","Sites managed  {0}     ·     Limit reached  {1}",
+                    r.Sites.Count,r.Sites.Count(s=>s.Blocked && !s.Finished)) +
+                (finished>0 ? Lang.Format("     ·     {0} 个主动结束","     ·     Stopped early  {0}",finished) : "");
+            footer.Text=Lang.Message(r.Warning) ?? (finished>0 ? Lang.Pick("主动结束后，点击「加时」可重新开放对应网站，已放弃的时间不返还。","Use Add time to reopen a site after stopping early. Unused time stays forfeited.") :
+                Lang.Pick("每天凌晨 00:00 重置额度，多个浏览器共享同一份时间。","Limits reset at midnight. All browsers share the same daily allowance."));
             footer.Foreground=Ui.Color(r.Warning==null ? Ui.Muted : Ui.Danger);
             var key=String.Join("|",r.Sites.Select(s=>s.Id));
             if (layout!=key)
@@ -199,7 +249,7 @@ namespace MarsV
                 }
                 if (items.Count==0)
                 {
-                    var empty=Ui.Text("还没有限额。点击「添加网站」设置第一个网站。",16,Ui.Muted);
+                    var empty=Ui.Text(Lang.Pick("还没有限额。点击「添加网站」设置第一个网站。","Select Add site to set your first limit."),16,Ui.Muted);
                     empty.HorizontalAlignment=HorizontalAlignment.Center;
                     empty.Margin=new Thickness(0,100,0,0); rows.Children.Add(empty);
                 }
@@ -215,7 +265,7 @@ namespace MarsV
 
         internal static string Time(int sec)
         {
-            return (sec/60>=1 ? sec/60+" 分 " : "") + (sec%60>0 || sec==0 ? sec%60+" 秒":"");
+            return (sec/60>=1 ? sec/60+Lang.Pick(" 分 "," min ") : "") + (sec%60>0 || sec==0 ? sec%60+Lang.Pick(" 秒"," sec"):"");
         }
 
         void OpenRewards()
@@ -239,7 +289,7 @@ namespace MarsV
             if (dlg.Selection=="uninstall")
             {
                 try { Entry.Launch(Setup.Exe,"--remove",true); }
-                catch (Exception) { footer.Text="已取消 Windows 授权，未卸载。"; }
+                catch (Exception) { footer.Text=Lang.Pick("已取消 Windows 授权，未卸载。","Windows approval canceled. MarsV is still installed."); }
             }
             else if (dlg.Selection!=null) Edit(dlg.Selection);
         }
@@ -247,10 +297,12 @@ namespace MarsV
         void Edit(string action, Site site=null)
         {
             if (modal) return;
-            var dlg = new ActionWindow(action,site) { Owner=this };
+            string key=EditorAccess.IsEdit(action) && editAge.ElapsedMilliseconds<EditorAccess.LifetimeMs ? editTicket : null;
+            var dlg = new ActionWindow(action,site,Channel.Send,key) { Owner=this };
             modal=true;
             dlg.ShowDialog();
             modal=false;
+            if (dlg.EditExpired || (action=="password" && dlg.Result!=null)) LockEditor();
             if (dlg.Result!=null)
             {
                 if (action=="exit") End();
@@ -275,36 +327,36 @@ namespace MarsV
             bar=Ui.Place(this,Ui.Box(0,7,Ui.Accent,4),294,49);
             remaining=Ui.Place(this,Ui.Text("",15,Ui.Accent,true),592,29);
             reserved=Ui.Place(this,Ui.Text("",13,Ui.Muted),592,43);
-            var more=Ui.Place(this,Ui.Button("加时",()=>edit("bonus",current),"\uE710"),743,24);
-            more.Width=83; more.Height=35; more.Padding=new Thickness(3,0,3,0);
-            more.ToolTip="仅今天有效，主动结束后可加时重新开放";
-            Ui.Place(this,Ui.Tool("\uE70F","编辑限额",()=>edit("edit",current)),837,24);
-            Ui.Place(this,Ui.Tool("\uE74D","删除网站",()=>edit("delete",current)),878,24);
+            var more=Ui.Place(this,Ui.Button(Lang.Pick("加时","Add time"),()=>edit("bonus",current),"\uE710"),743,24);
+            more.Width=94; more.Height=35; more.Padding=new Thickness(3,0,3,0);
+            more.ToolTip=Lang.Pick("仅今天有效，主动结束后可加时重新开放","Add time for today and reopen a site after stopping early");
+            Ui.Place(this,Ui.Tool("\uE70F",Lang.Pick("编辑限额","Edit limit"),()=>edit("edit",current)),837,24);
+            Ui.Place(this,Ui.Tool("\uE74D",Lang.Pick("删除网站","Remove site"),()=>edit("delete",current)),878,24);
             Ui.Place(this,Ui.Box(950,1,"#EDF2F0"),0,82);
         }
         internal void Refresh(Site site, bool active, bool paused)
         {
             if (current==null || current.Name!=site.Name || current.Domain!=site.Domain)
             {
-                title.Text=site.Name; domain.Text=site.Domain;
-                title.ToolTip=site.Name; domain.ToolTip=site.Domain;
+                title.Text=Lang.SiteName(site); domain.Text=site.Domain;
+                title.ToolTip=title.Text; domain.ToolTip=site.Domain;
                 DrawLogo(site);
             }
             current=site;
             int quota=site.LimitSeconds;
             int left=Math.Max(0,quota-site.Seconds);
             used.Text=Dashboard.Time(site.Seconds).TrimEnd()+"  /  "+
-                (quota%60==0 ? quota/60+" 分钟" : Dashboard.Time(quota));
-            used.ToolTip=site.Bonus>0 ? "今日已增加 "+site.Bonus+" 分钟" : null;
+                (quota%60==0 ? quota/60+Lang.Pick(" 分钟"," min") : Dashboard.Time(quota));
+            used.ToolTip=site.Bonus>0 ? Lang.Format("今日已增加 {0} 分钟","Added today · {0} min",site.Bonus) : null;
             string accent=site.Finished ? Ui.Accent : site.Blocked ? Ui.Danger : left<=300 ? "#AB651E" : Ui.Accent;
             bar.Background=Ui.Color(site.Finished ? "#35A27C" : site.Blocked?"#DD795A":left<=300?"#E5AC51":"#35A27C");
             bar.Width=241*(quota==0 ? 1 : Math.Min(1,site.Seconds/(double)quota));
-            remaining.Text=paused ? "已暂停" : site.Finished ? "主动结束" :
-                site.Blocked ? "已达限额" : (active?"● ":"")+Dashboard.Time(left);
+            remaining.Text=paused ? Lang.Pick("已暂停","Paused") : site.Finished ? Lang.Pick("主动结束","Stopped early") :
+                site.Blocked ? Lang.Pick("已达限额","Limit reached") : (active?"● ":"")+Dashboard.Time(left);
             remaining.Foreground=Ui.Color(paused ? Ui.Muted : accent);
             Canvas.SetTop(remaining,site.ReservedMinutes>0 ? 16 : 29);
-            reserved.Text=site.ReservedMinutes>0 ? "已预存 "+site.ReservedMinutes+" 分钟" : "";
-            reserved.ToolTip="下一个观看日首次访问时加入当天额度";
+            reserved.Text=site.ReservedMinutes>0 ? Lang.Format("已预存 {0} 分钟","{0} min saved",site.ReservedMinutes) : "";
+            reserved.ToolTip=Lang.Pick("下一个观看日首次访问时加入当天额度","Added on the first visit on a future day");
         }
         void DrawLogo(Site s)
         {

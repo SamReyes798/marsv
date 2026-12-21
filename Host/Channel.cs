@@ -102,6 +102,11 @@ namespace MarsV
         internal static int ClientSession(NamedPipeServerStream pipe)
         {
             int pid;
+            return ClientSession(pipe,out pid);
+        }
+
+        internal static int ClientSession(NamedPipeServerStream pipe,out int pid)
+        {
             if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out pid)) return -1;
             using (Process client = Process.GetProcessById(pid))
             {
