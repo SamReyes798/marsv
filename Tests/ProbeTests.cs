@@ -1,4 +1,5 @@
 using System;
+using System.Windows;
 using System.Windows.Automation;
 
 namespace MarsV
@@ -7,6 +8,27 @@ namespace MarsV
     {
         public static void Run(string tempDirectory)
         {
+            var frame=new Rect(0,0,2560,1080);
+            Check(!BrowserProbe.VisibleBar(frame,new Rect(104,-33,2248,24)),"hidden Edge fullscreen toolbar");
+            Check(!BrowserProbe.VisibleBar(frame,new Rect(104,-23,2248,24)),"sliver of hidden toolbar");
+            Check(BrowserProbe.VisibleBar(new Rect(-1920,-1080,1920,1080),new Rect(-1810,-1010,1500,32)),
+                "visible toolbar on secondary monitor");
+            Check(!BrowserProbe.VisibleBar(frame,Rect.Empty),"missing address bar");
+            var exit=new PlaybackStop.FullscreenExit();
+            var window=new IntPtr(12);
+            var doc=new[]{42,1};
+            Check(exit.Next(window,5,doc,true,0)==27,"first try Escape");
+            Check(exit.Next(window,5,doc,true,190)==0,"allow fullscreen transition");
+            Check(exit.Next(window,5,new[]{42,1},true,400)==122,"F11 after Escape");
+            Check(exit.Next(window,5,doc,true,700)==0,"no repeated F11");
+            Check(exit.Next(window,5,new[]{42,2},true,1100)==27,"changed tab");
+            Check(exit.Next(window,5,doc,true,1500)==27,"replaced document");
+            Check(exit.Next(window,5,doc,false,1900)==27,"not monitor fullscreen");
+            Check(exit.Next(window,5,doc,true,2400)==27,"new fullscreen");
+            Check(exit.Next(window,5,doc,true,4500)==27,"expired attempt");
+            Check(exit.Next(new IntPtr(13),5,doc,true,4900)==27,"switched browser window");
+            exit.Reset();
+            Check(exit.Next(new IntPtr(13),5,doc,true,5400)==27,"toolbar restored");
             Check(PictureTracker.HasMarker("示例视频 - 在画中画模式下播放视频 - 内存使用率 - 43 MB","示例视频"),"Edge PiP");
             Check(PictureTracker.HasMarker("示例视频 - 视频正在“画中画”模式中播放","示例视频"),"Chrome PiP");
             Check(!PictureTracker.HasMarker("示例视频 - 正在播放音频","示例视频"),"ordinary audio");

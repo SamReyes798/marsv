@@ -129,6 +129,9 @@ namespace MarsV
             var viewer = new PlaybackStop.Viewer { SiteId=site.Id, Host=host, Day=state.Day };
             Check(viewer.PendingFinish(state)==null, "a daily flower alone cannot trigger background pause");
             site.Blocked=true;
+            Check(PlaybackStop.Blocked(site,host,r=>state),"expiry still in force");
+            Check(!PlaybackStop.Blocked(site,"example.org",r=>state),"different website during transition");
+            Check(!PlaybackStop.Blocked(site,host,r=>null),"missing status during transition");
             Check(viewer.PendingFinish(state)==null, "natural expiry does not promote a background tab");
             site.Finished=true;
             site.FinishedAt=site.Seconds;
@@ -136,6 +139,7 @@ namespace MarsV
             Check(PlaybackStop.FinishedRule(state,"other",host)==null, "different site ID");
             Check(PlaybackStop.FinishedRule(state,site.Id,"bilibili.com.example.org")==null, "different domain");
             state.PauseSeconds=10;
+            Check(!PlaybackStop.Blocked(site,host,r=>state),"pause during fullscreen exit");
             Check(viewer.PendingFinish(state)==null, "parent suspended monitoring");
             state.PauseSeconds=0;
             state.Ok=false;
@@ -149,6 +153,7 @@ namespace MarsV
                 return viewer.PendingFinish(state)!=null;
             });
             Check(target.Pauses==0 && site.LimitSeconds-site.Seconds==60, "grant cancels the old pause and restores one minute");
+            Check(!PlaybackStop.Blocked(site,host,r=>state),"grant cancels fullscreen exit");
             site.Seconds+=4;
             site.FinishedAt=site.Seconds;
             site.Finished=site.Blocked=true;

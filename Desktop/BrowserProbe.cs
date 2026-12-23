@@ -51,12 +51,14 @@ namespace MarsV
                 Title=caption, Control=address, SiteId=siteId, Day=day };
         }
 
-        internal void StopPlayback(string host, Site rule)
+        internal void StopPlayback(string host, Site rule,Func<Request,Reply> send=null)
         {
             if (rule == null || !rule.Blocked || !Engine.Matches(host,rule.Domain) ||
                 Window == IntPtr.Zero || Window != GetForegroundWindow() || !OnInputDesktop()) return;
+            var toolbar=cachedWindow==Window && cachedPid==processId ? cachedBar : null;
             PlaybackStop.Apply(Window, processId, browser, host, player ? address : null,
-                PlaybackStop.FinishCheck(rule,host),caption);
+                PlaybackStop.FinishCheck(rule,host,send),caption,toolbar,
+                ()=>PlaybackStop.Blocked(rule,host,send));
         }
 
         public string ReadHost() { return ReadHost(null); }
@@ -143,14 +145,17 @@ namespace MarsV
             // Keep a short-lived reference to the browser's toolbar, never its text.
             // A deep or constantly changing tab tree can take hundreds of milliseconds
             // to traverse. Read a fresh value on every sample, even during the last second.
+            Rect frame=WindowBounds(window);
+            if (frame.IsEmpty) return "";
+            bool fullscreen=!firefox && Fullscreen(window,frame);
             if (cachedBar != null && cachedWindow == window && cachedPid == pid &&
-                barAge.ElapsedMilliseconds < 15000)
+                !fullscreen && barAge.ElapsedMilliseconds < 15000)
             {
                 try
                 {
                     var current = cachedBar.Current;
                     if (!current.IsOffscreen && !current.HasKeyboardFocus && current.ProcessId == pid &&
-                        !current.IsPassword && VisibleBounds(current.BoundingRectangle))
+                        !current.IsPassword && VisibleBar(frame,current.BoundingRectangle))
                     {
                         string host = ReadValue(cachedBar,false);
                         if (host.Length!=0 && !cachedBar.Current.HasKeyboardFocus && !cachedBar.Current.IsOffscreen)
@@ -159,29 +164,32 @@ namespace MarsV
                 }
                 catch (Exception) { /* A replaced toolbar requires a fresh search. */ }
             }
-            cachedBar = null;
-            var root = AutomationElement.FromHandle(window);
-            if (root == null || root.Current.ProcessId != pid) return "";
+            if (!fullscreen) cachedBar = null;
             if (!firefox && cachedDocument!=null && cachedDocument.Window==window &&
                 cachedDocument.Pid==pid && cachedDocument.Age.ElapsedMilliseconds<8000)
             {
                 try
                 {
-                    string host=ReadFullscreen(root,cachedDocument);
+                    string host=ReadFullscreen(frame,cachedDocument);
                     if (host.Length!=0) return host;
                 }
                 catch (Exception) { /* A replaced tab requires a fresh search. */ }
             }
             cachedDocument=null;
-            string result = Inspect(root, window, pid, firefox);
+            var root = AutomationElement.FromHandle(window);
+            if (root == null || root.Current.ProcessId != pid) return "";
+            string result = Inspect(root, window, pid, firefox, fullscreen);
             if (address != null && address.Current.ControlType == ControlType.Edit && !address.Current.IsOffscreen)
-            {
-                cachedWindow = window;
-                cachedPid = pid;
-                barAge.Restart();
-                cachedBar = address;
-            }
+                RememberBar(window,pid,address);
             return result;
+        }
+
+        void RememberBar(IntPtr window,int pid,AutomationElement bar)
+        {
+            cachedWindow=window;
+            cachedPid=pid;
+            barAge.Restart();
+            cachedBar=bar;
         }
 
         // Revisit only the parent that supplied a unique top-level document. Never
@@ -195,9 +203,32 @@ namespace MarsV
             internal readonly Stopwatch Age=Stopwatch.StartNew();
         }
 
-        private static bool VisibleBounds(Rect bounds)
+        // Chromium can report IsOffscreen=false even when F11 has moved the
+        // omnibox above its window. Coordinates may be negative on another monitor.
+        internal static bool VisibleBar(Rect frame,Rect bounds)
         {
-            return !bounds.IsEmpty && bounds.Width>0 && bounds.Height>0;
+            return !bounds.IsEmpty && bounds.Width>0 && bounds.Height>0 &&
+                frame.Contains(new Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2));
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Bounds { internal int Left,Top,Right,Bottom; }
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Bounds bounds);
+
+        // Avoid rebuilding the accessibility root just to get the frame on every
+        // cached read, especially while Chromium is restoring the browser toolbar.
+        internal static Rect WindowBounds(IntPtr window)
+        {
+            Bounds b;
+            if (!GetWindowRect(window,out b) || b.Right<=b.Left || b.Bottom<=b.Top) return Rect.Empty;
+            return new Rect(b.Left,b.Top,b.Right-b.Left,b.Bottom-b.Top);
+        }
+
+        internal static bool Fullscreen(IntPtr window,Rect frame)
+        {
+            var screen=System.Windows.Forms.Screen.FromHandle(window).Bounds;
+            return frame.Left==screen.Left && frame.Top==screen.Top &&
+                frame.Width==screen.Width && frame.Height==screen.Height;
         }
 
         internal static bool CoversWindow(Rect frame, Rect page)
@@ -209,9 +240,8 @@ namespace MarsV
                 visible.Height>=Math.Max(frame.Height-16,frame.Height*.97);
         }
 
-        private string ReadFullscreen(AutomationElement root, FullscreenDocument original)
+        private string ReadFullscreen(Rect bounds, FullscreenDocument original)
         {
-            Rect bounds=root.Current.BoundingRectangle;
             if (bounds.IsEmpty || original.Parent.Current.ProcessId!=original.Pid) return "";
             var center=new Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2);
             var match=new AndCondition(
@@ -232,7 +262,7 @@ namespace MarsV
             // Leaving fullscreen exposes the toolbar. Resolve it on this same sample
             // instead of feeding the page document to ordinary address-bar navigation.
             return !current.Current.IsOffscreen &&
-                CoversWindow(root.Current.BoundingRectangle,current.Current.BoundingRectangle) ? host : "";
+                CoversWindow(WindowBounds(original.Window),current.Current.BoundingRectangle) ? host : "";
         }
 
         private sealed class Branch
@@ -242,7 +272,7 @@ namespace MarsV
             internal int Depth;
         }
 
-        private string Inspect(AutomationElement root, IntPtr window, int pid, bool firefox)
+        private string Inspect(AutomationElement root, IntPtr window, int pid, bool firefox, bool fullscreen)
         {
             // Fetch metadata one level at a time. Never request names, text or values in bulk.
             var cache = new CacheRequest { TreeFilter = Automation.RawViewCondition, TreeScope = TreeScope.Element };
@@ -292,9 +322,12 @@ namespace MarsV
                             && AddressControl(firefox, parent.Toolbar, id, node.Current.ClassName,
                                 parent.Toolbar ? node.Current.Name : ""))
                         {
+                            // Chromium may report a tiny visible omnibox even in F11.
+                            // Only reuse the control once the browser has left fullscreen.
+                            if (fullscreen) { RememberBar(window,pid,node); continue; }
                             // Focused address bars may contain an unsent query. Use only the committed
                             // document URL in this case, never the text currently being edited.
-                            if (node.Current.HasKeyboardFocus || !VisibleBounds(node.Current.BoundingRectangle)) continue;
+                            if (node.Current.HasKeyboardFocus || !VisibleBar(bounds,node.Current.BoundingRectangle)) continue;
                             string host = ReadValue(node, false);
                             if (host.Length!=0 && !node.Current.HasKeyboardFocus && !node.Current.IsOffscreen) return host;
                         }

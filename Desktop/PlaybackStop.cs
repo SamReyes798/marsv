@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Automation;
 
@@ -12,6 +13,48 @@ namespace MarsV
         const string EmptyPage = "about:blank";
         private static Task navigation;
         private static readonly Stopwatch Last = new Stopwatch();
+        private static readonly FullscreenExit Exit = new FullscreenExit();
+
+        // Escape leaves HTML video fullscreen, but not browser (F11) fullscreen.
+        // A toggle is safe only on a fresh second observation of the same full-screen
+        // document. Do not queue an F11 after the user has switched tabs or been granted time.
+        internal sealed class FullscreenExit
+        {
+            IntPtr window;
+            int pid;
+            int[] document;
+            long started;
+            bool toggled;
+
+            internal int Next(IntPtr target,int owner,int[] id,bool fillsScreen,long ms)
+            {
+                if (target!=window || pid!=owner || document==null || !Automation.Compare(document,id)
+                    || ms-started>=2000 || !fillsScreen)
+                {
+                    window=target;
+                    pid=owner;
+                    document=fillsScreen ? id : null;
+                    started=ms;
+                    toggled=false;
+                    return 0x1B;
+                }
+                if (toggled || ms-started<300) return 0;
+                toggled=true;
+                return 0x7A;
+            }
+
+            internal void Reset() { document=null; }
+        }
+        private static readonly Stopwatch Clock=Stopwatch.StartNew();
+
+        internal static bool Blocked(Site rule,string host,Func<Request,Reply> send)
+        {
+            if (send==null) send=Channel.Send;
+            var state=send(new Request { Action="status" });
+            return state!=null && state.Ok && state.PauseSeconds==0 && state.Sites!=null &&
+                state.Sites.Exists(s=>s.Id==rule.Id && s.Blocked && Engine.Matches(host,s.Domain)
+                    && (!rule.Finished || (s.Finished && s.FinishedAt==rule.FinishedAt)));
+        }
 
         internal static Site FinishedRule(Reply state,string id,string host)
         {
@@ -112,12 +155,12 @@ namespace MarsV
         }
 
         internal static void Apply(IntPtr window, int pid, string browser, string host, AutomationElement bar,
-            Func<bool> stillBlocked, string sampledCaption)
+            Func<bool> stillBlocked, string sampledCaption, AutomationElement toolbar,Func<bool> recheck)
         {
             string caption = Caption(window);
             if (caption.Length == 0 || window != GetForegroundWindow()) return;
             // A foreground tab may have changed while the service processed the finish.
-            if (stillBlocked!=null && caption!=sampledCaption) return;
+            if ((stillBlocked!=null || bar!=null) && caption!=sampledCaption) return;
             // Session pause also works when the toolbar is hidden or full-screen.
             MediaPause.Request(browser,caption,host,stillBlocked);
             if (bar == null || (navigation != null && !navigation.IsCompleted) ||
@@ -129,42 +172,93 @@ namespace MarsV
             navigation = Task.Run(delegate {
                 try
                 {
-                    if (stillBlocked==null || stillBlocked()) ReleasePlayer(window,pid,caption,host,bar,age);
+                    if (stillBlocked!=null && !stillBlocked()) return;
+                    if (bar.Current.ControlType==ControlType.Document)
+                    {
+                        LeaveFullscreen(window,pid,caption,host,bar,age,toolbar,recheck);
+                        return;
+                    }
+                    ReleasePlayer(window,pid,caption,host,bar,age,recheck);
                 }
                 catch (Exception) { /* A disappeared browser control is not a valid target. */ }
             });
         }
 
-        static void ReleasePlayer(IntPtr window, int pid, string caption, string host, AutomationElement bar, Stopwatch age)
+        // Complete the transition without waiting for a second UI tree traversal.
+        // Every delayed action requires a fresh service decision and live target.
+        static void LeaveFullscreen(IntPtr window,int pid,string caption,string host,
+            AutomationElement document,Stopwatch age,AutomationElement toolbar,Func<bool> recheck)
+        {
+            int[] id=document.GetRuntimeId();
+            for (int attempt=0;attempt<2;attempt++)
+            {
+                if (attempt!=0)
+                {
+                    Thread.Sleep(310);
+                    if (!recheck()) return;
+                    age.Restart();
+                }
+                var frame=BrowserProbe.WindowBounds(window);
+                bool full=BrowserProbe.Fullscreen(window,frame);
+                if (attempt!=0 && !full) break;
+                var current=document.Current;
+                object raw;
+                if (current.ProcessId!=pid || current.AutomationId!="RootWebArea" || current.IsOffscreen ||
+                    !BrowserProbe.CoversWindow(frame,current.BoundingRectangle) ||
+                    !document.TryGetCurrentPattern(ValuePattern.Pattern,out raw) ||
+                    !PlayerAddress(host,((ValuePattern)raw).Current.Value) ||
+                    !Automation.Compare(id,document.GetRuntimeId()) || age.ElapsedMilliseconds>350 ||
+                    !Active(window,pid,caption) || !BrowserProbe.OnInputDesktop() ||
+                    frame!=BrowserProbe.WindowBounds(window)) return;
+                int key=Exit.Next(window,pid,id,full,Clock.ElapsedMilliseconds);
+                if (key==0) break;
+                int bits=key==0x7A ? 0x00570001 : 0x00010001;
+                PostMessage(window,0x100,new IntPtr(key),new IntPtr(bits));
+                PostMessage(window,0x101,new IntPtr(key),new IntPtr(bits | unchecked((int)0xc0000000)));
+                Last.Reset();
+                if (key==0x7A) break;
+            }
+            if (toolbar==null) return;
+            for (int i=0;i<6;i++)
+            {
+                Thread.Sleep(50);
+                if (!Active(window,pid,caption) || !BrowserProbe.OnInputDesktop()) return;
+                var frame=BrowserProbe.WindowBounds(window);
+                if (BrowserProbe.Fullscreen(window,frame) || toolbar.Current.IsOffscreen ||
+                    !BrowserProbe.VisibleBar(frame,toolbar.Current.BoundingRectangle)) continue;
+                if (recheck()) ReleasePlayer(window,pid,caption,host,toolbar,Stopwatch.StartNew(),recheck);
+                return;
+            }
+        }
+
+        static void ReleasePlayer(IntPtr window, int pid, string caption, string host, AutomationElement bar,
+            Stopwatch age,Func<bool> recheck)
         {
             object raw;
             if (bar.Current.ProcessId != pid || bar.Current.IsOffscreen ||
                 !bar.TryGetCurrentPattern(ValuePattern.Pattern,out raw)) return;
             var field = (ValuePattern)raw;
-            if (bar.Current.ControlType == ControlType.Document)
-            {
-                // Full-screen playback hides the address bar. Exit that mode only for the
-                // confirmed document filling the window. The next sample rechecks its URL.
-                var frame = AutomationElement.FromHandle(window).Current.BoundingRectangle;
-                var page = bar.Current.BoundingRectangle;
-                if (!frame.IsEmpty && !page.IsEmpty && page.Height >= frame.Height - 16 &&
-                    page.Width >= frame.Width - 16 && PlayerAddress(host,field.Current.Value) &&
-                    age.ElapsedMilliseconds <= 350 && Active(window,pid,caption))
-                {
-                    PostMessage(window,0x100,new IntPtr(27),new IntPtr(0x00010001));
-                    PostMessage(window,0x101,new IntPtr(27),new IntPtr(0xc0010001));
-                    Last.Reset();
-                }
-                return;
-            }
-            if (bar.Current.HasKeyboardFocus || field.Current.IsReadOnly || !PlayerAddress(host,field.Current.Value) ||
+            Exit.Reset();
+            if (bar.Current.ControlType!=ControlType.Edit || bar.Current.IsPassword ||
+                !BrowserProbe.VisibleBar(BrowserProbe.WindowBounds(window),
+                bar.Current.BoundingRectangle) || bar.Current.HasKeyboardFocus ||
+                field.Current.IsReadOnly || !PlayerAddress(host,field.Current.Value) ||
                 !Active(window,pid,caption) || age.ElapsedMilliseconds > 350) return;
             bar.SetFocus();
-            if (!bar.Current.HasKeyboardFocus || !PlayerAddress(host,field.Current.Value) ||
-                !Active(window,pid,caption) || age.ElapsedMilliseconds > 450) return;
+            // UIA can return from SetFocus after the old sample deadline. A focused
+            // omnibox is deliberately ignored on the next pass. Revalidate here.
+            if (age.ElapsedMilliseconds>450)
+            {
+                if (!recheck()) return;
+                age.Restart();
+            }
+            if (!bar.Current.HasKeyboardFocus || bar.Current.IsOffscreen || !BrowserProbe.OnInputDesktop() ||
+                !PlayerAddress(host,field.Current.Value) || !Active(window,pid,caption) ||
+                age.ElapsedMilliseconds>450) return;
             field.SetValue(EmptyPage);
+            if (age.ElapsedMilliseconds>550 && !recheck()) return;
             if (!bar.Current.HasKeyboardFocus || field.Current.Value != EmptyPage ||
-                !Active(window,pid,caption) || age.ElapsedMilliseconds > 550) return;
+                !Active(window,pid,caption) || !BrowserProbe.OnInputDesktop()) return;
             // Submit exclusively to the rechecked browser window, never to the global input queue.
             PostMessage(window,0x100,new IntPtr(13),new IntPtr(0x001c0001));
             PostMessage(window,0x101,new IntPtr(13),new IntPtr(0xc01c0001));

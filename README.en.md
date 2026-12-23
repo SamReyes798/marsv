@@ -4,7 +4,7 @@
 
 MarsV is a free Windows app for families who share a PC. Set a daily time limit for each website, give your child a way to stop early, and let them earn red flowers they can trade for extra time with your approval.
 
-[Download MarsV 1.4.2 for Windows x64](https://github.com/SamReyes798/marsv/releases/download/v1.4.2/MarsV-Setup-1.4.2-x64.exe) · [Release notes and SHA-256 checksum](https://github.com/SamReyes798/marsv/releases/tag/v1.4.2)
+[Download MarsV 1.4.3 for Windows x64](https://github.com/SamReyes798/marsv/releases/download/v1.4.3/MarsV-Setup-1.4.3-x64.exe) · [Release notes and SHA-256 checksum](https://github.com/SamReyes798/marsv/releases/tag/v1.4.3)
 
 **Switching languages**
 
@@ -100,7 +100,9 @@ When your child opens MarsV to finish early, the desktop component briefly remem
 
 At the daily limit, MarsV covers each identified restricted browser window, centers today’s usage in it and requests a pause. New windows share the same limit. Other sites remain available. For recognized Bilibili videos, series, live streams, and some YouTube pages, it may navigate that tab to a local blank page to unload the player and stop buffered playback. The browser stays open and the system volume stays unchanged. Unsaved input or playback position may be lost.
 
-In full screen, MarsV tries to verify the browser document when the address bar is hidden. For native picture-in-picture, it checks the original window, tab marker, browser, and floating player before closing the matching video window. After you grant time, go back or reopen the original page if needed and press play.
+In Chrome and Edge, the video player and the browser can both be in full screen. When time runs out, MarsV checks the active page and tries to exit each full-screen mode before unloading the verified player. If Windows cannot match the media title, audio may continue for a few seconds. After you grant time, go back or reopen the original page and press play.
+
+For native picture-in-picture, MarsV checks the original window, tab marker, browser, and floating player before closing the matching video window.
 
 The service also adds specific hostnames to the Windows hosts file. This applies across the PC. Coverage includes the main domain, common aliases, some observed subdomains, and common Bilibili live and short-link domains. Existing connections may remain open. Proxies, alternative DNS resolution, unlisted domains, multiple floating players, and missing browser accessibility or media information can limit enforcement.
 

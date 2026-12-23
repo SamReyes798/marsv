@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -29,6 +30,7 @@ namespace MarsV
         {
             internal readonly UsageWindow Notice=new UsageWindow(true);
             internal readonly Stopwatch Verified=Stopwatch.StartNew();
+            internal readonly Stopwatch LeavingFullscreen=new Stopwatch();
             internal string SiteId, Domain;
             internal int Pid;
 
@@ -42,6 +44,29 @@ namespace MarsV
         }
 
         readonly Dictionary<IntPtr,Entry> entries=new Dictionary<IntPtr,Entry>();
+        Action pending;
+        Entry ready;
+
+        // Build the first notice on the UI thread before expiry. Never show it
+        // or assign it a target until a fresh service reply confirms a block.
+        internal void Prepare()
+        {
+            ready=new Entry();
+            var notice=ready.Notice;
+            new WindowInteropHelper(notice).EnsureHandle();
+            var size=new Size(notice.Width,notice.Height);
+            notice.Measure(size);
+            notice.Arrange(new Rect(size));
+        }
+
+        // The first WPF render can take longer than the next browser sample.
+        // Keep only the newest snapshot while the dispatcher is drawing a cover.
+        internal void Schedule(Application app,IntPtr window,int pid,string host,Reply rules,bool player=false)
+        {
+            Action refresh=()=>Update(window,pid,host,rules,player);
+            if (Interlocked.Exchange(ref pending,refresh)==null)
+                app.Dispatcher.BeginInvoke(new Action(()=>Interlocked.Exchange(ref pending,null)()));
+        }
 
         static IntPtr NoActivate(IntPtr hwnd,int msg,IntPtr w,IntPtr l,ref bool handled)
         {
@@ -50,7 +75,7 @@ namespace MarsV
             return new IntPtr(4); // MA_NOACTIVATEANDEAT
         }
 
-        internal void Update(IntPtr browser,int pid,string host,Reply rules)
+        internal void Update(IntPtr browser,int pid,string host,Reply rules,bool player=false)
         {
             IntPtr front=GetForegroundWindow();
             bool active=rules.Ok && rules.PauseSeconds==0;
@@ -59,7 +84,14 @@ namespace MarsV
             Entry current;
             if (match!=null)
             {
-                if (!entries.TryGetValue(browser,out current)) entries.Add(browser,current=new Entry());
+                if (!entries.TryGetValue(browser,out current))
+                {
+                    entries.Add(browser,current=ready ?? new Entry());
+                    ready=null;
+                    Bounds rect;
+                    if (player && GetWindowRect(browser,out rect) && Full(browser,rect))
+                        current.LeavingFullscreen.Start();
+                }
                 current.Pid=pid;
                 current.SiteId=match.Id;
                 current.Domain=match.Domain;
@@ -88,16 +120,25 @@ namespace MarsV
                     if (notice.IsVisible) notice.Hide();
                     continue;
                 }
+                // Covering Chromium during its fullscreen transition can stall UI
+                // Automation. Give the targeted unload first use of that window.
+                if (entry.LeavingFullscreen.IsRunning && entry.LeavingFullscreen.ElapsedMilliseconds<1100)
+                    continue;
                 notice.Paint(rules);
                 Position(notice,target,box);
             }
         }
 
+        static bool Full(IntPtr target,Bounds box)
+        {
+            var screen=Screen.FromHandle(target).Bounds;
+            return box.Left==screen.Left && box.Top==screen.Top && box.Right==screen.Right && box.Bottom==screen.Bottom;
+        }
+
         static void Position(UsageWindow notice,IntPtr target,Bounds box)
         {
             int width=box.Right-box.Left, height=box.Bottom-box.Top;
-            var screen=Screen.FromHandle(target).Bounds;
-            bool full=box.Left==screen.Left && box.Top==screen.Top && width==screen.Width && height==screen.Height;
+            bool full=Full(target,box);
             var handle=new WindowInteropHelper(notice).EnsureHandle();
             var transform=HwndSource.FromHwnd(handle).CompositionTarget.TransformToDevice;
             int inset=full ? 0 : Math.Min((int)Math.Round(78*transform.M22),height/4);

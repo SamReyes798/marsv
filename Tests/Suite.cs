@@ -23,6 +23,8 @@ namespace MarsV
             try
             {
                 root=Path.Combine(args[0],"sandbox-"+Guid.NewGuid().ToString("N").Substring(0,10));
+                if (args.Length==3 && args[1]=="--fullscreen")
+                    return FullscreenFlow.Run(Work("fullscreen"),args[2]);
                 if (args.Length==3 && args[1]=="--reward-playback")
                 {
                     var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };

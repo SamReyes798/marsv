@@ -45,6 +45,7 @@ namespace MarsV
                 if (!first) return 0;
                 var observer=new Observer(app);
                 new Thread(observer.Sample) { IsBackground=true, Name="Browser activity" }.Start();
+                app.Dispatcher.BeginInvoke(new Action(observer.covers.Prepare));
                 return app.Run();
             }
         }
@@ -87,12 +88,12 @@ namespace MarsV
                         (picture==null || picture.Frame!=previous.Window)) previous.TryFinish(rules);
                 }
                 if (blocked) probe.StopPlayback(host,current);
-                app.Dispatcher.Invoke(()=>covers.Update(probe.Window,probe.ProcessId,host,rules));
+                covers.Schedule(app,probe.Window,probe.ProcessId,host,rules,probe.IsPlayer);
                 int interval=rules.Ok && rules.Sites.Any(s=>s.Blocked) ? 240 : 650;
                 if (current!=null)
                 {
                     int remaining=current.LimitSeconds-current.Seconds;
-                    interval=blocked ? 200 : remaining<=3 && rules.PauseSeconds==0 ? 95 : 460;
+                    interval=blocked ? (probe.IsPlayer ? 95 : 200) : remaining<=3 && rules.PauseSeconds==0 ? 95 : 460;
                 }
                 if (floating!=null && !floating.Blocked)
                     interval=Math.Min(interval,floating.LimitSeconds-floating.Seconds<=3 ? 95 : 400);
