@@ -36,7 +36,7 @@ namespace MarsV
             bool editor=EditorAccess.IsEdit(action);
             ticket=editor ? editTicket : null;
             bool plus=action=="pause" || action=="bonus";
-            bool fatal=action=="delete" || action=="exit" || action=="uninstall";
+            bool fatal=action=="delete" || action=="removeGroup" || action=="exit" || action=="uninstall";
             int h=action=="add" ? 541 : editor ? 583 : plus ? 458 : action=="password" ? 510 : 347;
             page=Ui.Frame(this,462,h);
             WindowStartupLocation=WindowStartupLocation.CenterOwner;
@@ -59,6 +59,13 @@ namespace MarsV
                     break;
                 case "edit":
                     heading=Lang.Pick("编辑限额","Edit limit"); submit=Lang.Pick("保存更改","Save changes");
+                    if (site.GroupId!=null)
+                    {
+                        heading=Lang.Pick("编辑网站","Edit site");
+                        details=Lang.Pick("当前使用共享额度。下方单站限额仅在退出共享组后生效。",
+                            "This site uses a shared limit. Its own daily limit applies only after it leaves the group.");
+                        break;
+                    }
                     details=site.ReservedMinutes>0 ? Lang.Format("已预存 {0} 分钟奖励，每日限额最多可设 {1} 分钟。缩短限额后，网站可能立即受限。",
                         "{0} min saved. Maximum daily limit is {1} min. Reducing it may block this site immediately.",
                         site.ReservedMinutes,SiteRules.MaxMinutes-site.ReservedMinutes) :
@@ -66,6 +73,12 @@ namespace MarsV
                     break;
                 case "bonus":
                     heading=Lang.Format("给「{0}」加时","Add time for {0}",Lang.SiteName(site)); submit=Lang.Pick("确认加时","Add time");
+                    if (site.Domain==null)
+                    {
+                        details=Lang.Pick("增加的时间由组内所有网站共用，仅今天有效。主动结束后只恢复本次增加的时间。",
+                            "All sites in this group share the extra time today. After an early stop, only these extra minutes are available.");
+                        break;
+                    }
                     details=site.Finished ? Lang.Pick("今天已主动结束。加时会重新开放这个网站，仅开放本次增加的时间。","Viewing ended early today. This site will reopen only for the extra time you add.") :
                         Lang.Pick("加时仅今天有效，明天恢复原来的每日限额。","Extra time expires at midnight. The regular limit applies again tomorrow.");
                     break;
@@ -84,10 +97,19 @@ namespace MarsV
                     details=Lang.Pick("密码仅用于本机，至少 8 个字符。请妥善保管。","Use at least 8 characters. This password stays on your PC. Keep it safe.");
                     submit=Lang.Pick("修改密码","Change password");
                     break;
+                case "removeGroup":
+                    heading=Lang.Pick("解散共享组","Remove shared group");
+                    submit=Lang.Pick("确认解散","Remove group");
+                    details=Lang.Format("解散「{0}」后，网站恢复原单站限额，保留今日用时。组内加时和预存奖励将清除。",
+                        "Remove {0}? Sites keep today’s usage and return to their own limits. Group bonuses and saved minutes will be lost.",site.Name);
+                    break;
                 case "delete":
                     heading=Lang.Format("删除「{0}」","Remove {0}",Lang.SiteName(site)); submit=Lang.Pick("删除网站","Remove site");
                     details=Lang.Pick("将移除这个网站的限额和今天的用量记录。","This removes the site’s limit and today’s usage record. ")+
                         (site.ReservedMinutes>0 ? Lang.Format("已预存的 {0} 分钟奖励也会一并删除。","You’ll also lose {0} saved minutes.",site.ReservedMinutes) : "");
+                    if (site.GroupId!=null)
+                        details=Lang.Pick("删除网站和其用时、奖励。若组内只剩一个网站，共享组将解散，组内加时和预存奖励将清除。",
+                            "Deletes this site, usage and rewards. If one site remains, the group ends and loses its bonuses and saved minutes.");
                     break;
                 case "exit":
                     heading=Lang.Pick("停止保护并退出","Stop protection and exit");

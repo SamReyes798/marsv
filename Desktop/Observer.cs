@@ -92,11 +92,15 @@ namespace MarsV
                 int interval=rules.Ok && rules.Sites.Any(s=>s.Blocked) ? 240 : 650;
                 if (current!=null)
                 {
-                    int remaining=current.LimitSeconds-current.Seconds;
+                    var limit=rules.LimitFor(current);
+                    int remaining=limit.LimitSeconds-limit.Seconds;
                     interval=blocked ? (probe.IsPlayer ? 95 : 200) : remaining<=3 && rules.PauseSeconds==0 ? 95 : 460;
                 }
                 if (floating!=null && !floating.Blocked)
-                    interval=Math.Min(interval,floating.LimitSeconds-floating.Seconds<=3 ? 95 : 400);
+                {
+                    var limit=rules.LimitFor(floating);
+                    interval=Math.Min(interval,limit.LimitSeconds-limit.Seconds<=3 ? 95 : 400);
+                }
                 int delay=Math.Max(30,interval-(int)cycle.ElapsedMilliseconds);
                 if (signal==null) Thread.Sleep(delay);
                 else signal.WaitOne(delay);

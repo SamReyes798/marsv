@@ -41,6 +41,11 @@ namespace MarsV
             return value;
         }
         static readonly Dictionary<string,string> Messages=new Dictionary<string,string> {
+            {SharedLimits.Missing,"The group changed. Reopen Settings."},
+            {SharedLimits.Members,"Choose at least two different sites."},
+            {SharedLimits.Conflict,"A site is already in another group or has been removed."},
+            {SharedLimits.Name,"Enter a group name of 1–40 characters."},
+            {SharedLimits.Duplicate,"This group name is already in use."},
             {"不支持此语言。","Unsupported language."},
             {"管理员密码不正确。","Incorrect administrator password."},
             {"密码错误，请在 60 秒后重试。","Incorrect password. Try again in 60 seconds."},

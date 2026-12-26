@@ -17,7 +17,7 @@ namespace MarsV
         StackPanel rows;
         readonly Dictionary<string,SiteRow> items = new Dictionary<string,SiteRow>();
         readonly DispatcherTimer refresh = new DispatcherTimer { Interval=TimeSpan.FromSeconds(1) };
-        Button pause, rewards;
+        Button pause, rewards, share;
         Border rewardBadge;
         TextBlock rewardCount;
         Reply snapshot;
@@ -113,6 +113,8 @@ namespace MarsV
 
             Ui.Place(page,Ui.Text(Lang.Pick("网站限额","Website limits"),22,Ui.Ink,true),36,302);
             date=Ui.Place(page,Ui.Text("",14,Ui.Muted),Lang.English ? 202 : 151,310);
+            share=Ui.Place(page,Ui.Button(Lang.Pick("共享时间","Share time"),()=>Share(null),"\uE71B"),571,298);
+            share.Width=133; share.Padding=new Thickness(5,0,5,0);
             pause=Ui.Place(page,Ui.Button(Lang.Pick("暂停保护","Pause"),()=>Edit(paused ? "resume":"pause"),"\uE769"),716,298);
             pause.Width=123; pause.Padding=new Thickness(5,0,5,0);
             var add=Ui.Place(page,Ui.Button(Lang.Pick("添加网站","Add site"),()=>Edit("add"),"\uE710",true),851,298);
@@ -196,6 +198,7 @@ namespace MarsV
             if (locale!=Lang.Code) Build();
             Usage.Paint(r);
             connected=r.Ok;
+            share.IsEnabled=connected;
             snapshot=r;
             var progress=r.Rewards;
             rewards.IsEnabled=connected && progress!=null;
@@ -236,12 +239,14 @@ namespace MarsV
             footer.Text=Lang.Message(r.Warning) ?? (finished>0 ? Lang.Pick("主动结束后，点击「加时」可重新开放对应网站，已放弃的时间不返还。","Use Add time to reopen a site after stopping early. Unused time stays forfeited.") :
                 Lang.Pick("每天凌晨 00:00 重置额度，多个浏览器共享同一份时间。","Limits reset at midnight. All browsers share the same daily allowance."));
             footer.Foreground=Ui.Color(r.Warning==null ? Ui.Muted : Ui.Danger);
-            var key=String.Join("|",r.Sites.Select(s=>s.Id));
+            var displayed=r.Groups.SelectMany(g=>new[]{g}.Concat(r.Sites.Where(s=>s.GroupId==g.Id)))
+                .Concat(r.Sites.Where(s=>s.GroupId==null)).ToList();
+            var key=String.Join("|",displayed.Select(s=>s.Id));
             if (layout!=key)
             {
                 layout=key;
                 items.Clear(); rows.Children.Clear();
-                foreach (var item in r.Sites)
+                foreach (var item in displayed)
                 {
                     var row=new SiteRow(Edit);
                     items.Add(item.Id,row);
@@ -254,7 +259,9 @@ namespace MarsV
                     empty.Margin=new Thickness(0,100,0,0); rows.Children.Add(empty);
                 }
             }
-            foreach (var item in r.Sites) items[item.Id].Refresh(item,item.Id==r.ActiveId, paused);
+            foreach (var item in displayed)
+                items[item.Id].Refresh(item,item.Id==r.ActiveId,paused,r.LimitFor(item),
+                    item.Domain==null ? r.Sites.Count(s=>s.GroupId==item.Id) : 0);
         }
 
         void Number(int value,string unit)
@@ -294,9 +301,23 @@ namespace MarsV
             else if (dlg.Selection!=null) Edit(dlg.Selection);
         }
 
+        void Share(Site group)
+        {
+            if (modal || !connected) return;
+            var key=editAge.ElapsedMilliseconds<EditorAccess.LifetimeMs ? editTicket : null;
+            var dialog=new SharedWindow(snapshot,group,key,Channel.Send) { Owner=this };
+            modal=true;
+            try { dialog.ShowDialog(); }
+            finally { modal=false; }
+            if (dialog.EditExpired) LockEditor();
+            if (dialog.Result!=null) Paint(dialog.Result);
+            Poll();
+        }
+
         void Edit(string action, Site site=null)
         {
             if (modal) return;
+            if (action=="saveGroup") { Share(site); return; }
             string key=EditorAccess.IsEdit(action) && editAge.ElapsedMilliseconds<EditorAccess.LifetimeMs ? editTicket : null;
             var dlg = new ActionWindow(action,site,Channel.Send,key) { Owner=this };
             modal=true;
@@ -314,7 +335,9 @@ namespace MarsV
     internal sealed class SiteRow : Canvas
     {
         readonly TextBlock title, domain, used, remaining, reserved;
-        readonly Border bar, logo;
+        readonly Border bar, logo, track;
+        readonly Button more, pencil, remove;
+        readonly TextBlock membership;
         Site current;
         internal SiteRow(Action<string,Site> edit)
         {
@@ -323,31 +346,60 @@ namespace MarsV
             title=Ui.Place(this,Ui.Text("",16,Ui.Ink,true),80,17); title.Width=202;
             domain=Ui.Place(this,Ui.Text("",13,Ui.Muted),80,42); domain.Width=202;
             used=Ui.Place(this,Ui.Text("",14),294,17);
-            Ui.Place(this,Ui.Box(241,7,"#E9EFEC",4),294,49);
+            track=Ui.Place(this,Ui.Box(241,7,"#E9EFEC",4),294,49);
             bar=Ui.Place(this,Ui.Box(0,7,Ui.Accent,4),294,49);
             remaining=Ui.Place(this,Ui.Text("",15,Ui.Accent,true),592,29);
             reserved=Ui.Place(this,Ui.Text("",13,Ui.Muted),592,43);
-            var more=Ui.Place(this,Ui.Button(Lang.Pick("加时","Add time"),()=>edit("bonus",current),"\uE710"),743,24);
+            membership=Ui.Place(this,Ui.Text("",13,Ui.Accent),294,43);
+            membership.Width=278;
+            more=Ui.Place(this,Ui.Button(Lang.Pick("加时","Add time"),()=>edit("bonus",current),"\uE710"),743,24);
             more.Width=94; more.Height=35; more.Padding=new Thickness(3,0,3,0);
             more.ToolTip=Lang.Pick("仅今天有效，主动结束后可加时重新开放","Add time for today and reopen a site after stopping early");
-            Ui.Place(this,Ui.Tool("\uE70F",Lang.Pick("编辑限额","Edit limit"),()=>edit("edit",current)),837,24);
-            Ui.Place(this,Ui.Tool("\uE74D",Lang.Pick("删除网站","Remove site"),()=>edit("delete",current)),878,24);
+            pencil=Ui.Place(this,Ui.Tool("\uE70F",Lang.Pick("编辑限额","Edit limit"),
+                ()=>edit(current.Domain==null ? "saveGroup" : "edit",current)),837,24);
+            remove=Ui.Place(this,Ui.Tool("\uE74D",Lang.Pick("删除网站","Remove site"),
+                ()=>edit(current.Domain==null ? "removeGroup" : "delete",current)),878,24);
             Ui.Place(this,Ui.Box(950,1,"#EDF2F0"),0,82);
         }
-        internal void Refresh(Site site, bool active, bool paused)
+        internal void Refresh(Site site, bool active, bool paused,Site budget,int memberCount)
         {
-            if (current==null || current.Name!=site.Name || current.Domain!=site.Domain)
+            bool member=site.GroupId!=null;
+            if (current==null || current.Name!=site.Name || current.Domain!=site.Domain || current.GroupId!=site.GroupId)
             {
                 title.Text=Lang.SiteName(site); domain.Text=site.Domain;
                 title.ToolTip=title.Text; domain.ToolTip=site.Domain;
-                DrawLogo(site);
+                if (memberCount>0)
+                {
+                    Background=Ui.Color("#EDF7F2");
+                    logo.Background=Ui.Color(Ui.Accent);
+                    var icon=Ui.Icon("\uE71B","White",20);
+                    icon.HorizontalAlignment=HorizontalAlignment.Center;
+                    logo.Child=icon;
+                    pencil.ToolTip=Lang.Pick("编辑共享时间","Edit shared limit");
+                    remove.ToolTip=Lang.Pick("解散共享组","Remove group");
+                    System.Windows.Automation.AutomationProperties.SetName(pencil,(string)pencil.ToolTip);
+                    System.Windows.Automation.AutomationProperties.SetName(remove,(string)remove.ToolTip);
+                    more.ToolTip=Lang.Pick("给整组加时","Add time to the whole group");
+                }
+                else DrawLogo(site);
+                more.Visibility=member ? Visibility.Collapsed : Visibility.Visible;
+                bar.Visibility=track.Visibility=more.Visibility;
+                Canvas.SetLeft(logo,member ? 39 : 24);
+                Canvas.SetLeft(title,member ? 95 : 80);
+                Canvas.SetLeft(domain,member ? 95 : 80);
+                title.Width=domain.Width=member ? 184 : 202;
             }
+            if (memberCount>0) domain.Text=Lang.Format("{0} 个网站共享","Shared by {0} sites",memberCount);
             current=site;
-            int quota=site.LimitSeconds;
-            int left=Math.Max(0,quota-site.Seconds);
-            used.Text=Dashboard.Time(site.Seconds).TrimEnd()+"  /  "+
+            int quota=budget.LimitSeconds;
+            int left=Math.Max(0,quota-budget.Seconds);
+            used.Width=284;
+            used.Text=member ? Dashboard.Time(site.Seconds) : Dashboard.Time(site.Seconds).TrimEnd()+"  /  "+
                 (quota%60==0 ? quota/60+Lang.Pick(" 分钟"," min") : Dashboard.Time(quota));
-            used.ToolTip=site.Bonus>0 ? Lang.Format("今日已增加 {0} 分钟","Added today · {0} min",site.Bonus) : null;
+            used.ToolTip=budget.Bonus>0 ? Lang.Format("今日已增加 {0} 分钟","Added today · {0} min",budget.Bonus) : null;
+            membership.Text=member ? Lang.Format("共享 · {0}","Shared · {0}",budget.Name) : "";
+            membership.ToolTip=membership.Text;
+            membership.Visibility=member ? Visibility.Visible : Visibility.Collapsed;
             string accent=site.Finished ? Ui.Accent : site.Blocked ? Ui.Danger : left<=300 ? "#AB651E" : Ui.Accent;
             bar.Background=Ui.Color(site.Finished ? "#35A27C" : site.Blocked?"#DD795A":left<=300?"#E5AC51":"#35A27C");
             bar.Width=241*(quota==0 ? 1 : Math.Min(1,site.Seconds/(double)quota));

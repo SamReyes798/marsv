@@ -81,7 +81,7 @@ namespace MarsV
                 state.Day = day;
                 state.Rewards.EarnedToday = false;
                 state.Rewards.FinishedToday = false;
-                foreach (var site in state.Sites)
+                foreach (var site in state.Sites.Concat(state.Groups))
                 {
                     site.Seconds = 0;
                     site.Bonus = 0;
@@ -118,12 +118,18 @@ namespace MarsV
                 string picture = SiteRules.Domain(pictureHost);
                 if (front == null && picture == null) return;
 
-                // Iterate by rule, not by window. Two subdomains of one site use one second.
+                // Attribute a shared second to the foreground site first. A separate
+                // picture-in-picture budget can still run at the same time.
                 bool reachedLimit = false;
-                foreach (Site site in state.Sites)
+                var frontSite=front==null ? null : state.Sites.Find(s=>SiteRules.Contains(front,s.Domain));
+                var floating=picture==null ? null : state.Sites.Find(s=>SiteRules.Contains(picture,s.Domain));
+                Site counted=null;
+                foreach (Site member in new[]{frontSite,floating})
                 {
-                    bool foreground = front != null && SiteRules.Contains(front, site.Domain);
-                    if (!foreground && (picture == null || !SiteRules.Contains(picture, site.Domain))) continue;
+                    if (member==null) continue;
+                    var site=SharedLimits.For(member,state.Groups);
+                    if (site==counted) continue;
+                    counted=site;
                     if (site.Finished) continue;
                     // A skipped day never spends a deferred reward. Apply it to the
                     // first real visit on a later date, once, in the same saved record.
@@ -138,9 +144,10 @@ namespace MarsV
                     int remaining = site.LimitSeconds - site.Seconds;
                     int used = Math.Min(remaining, elapsedSeconds);
                     site.Seconds += used;
+                    if (site!=member) member.Seconds+=used;
                     unsavedSeconds += used;
                     if (Exhausted(site)) reachedLimit = true;
-                    else if (foreground || activeId == null) activeId = site.Id;
+                    else if (activeId == null) activeId = member.Id;
                 }
                 if (needsSave || unsavedSeconds >= 5 || reachedLimit) Save(state);
             }
@@ -231,7 +238,7 @@ namespace MarsV
                 if (!Save(candidate)) return Snapshot(now, WriteFailed);
                 if (request.Action == "password" || request.Action == "exit" || request.Action == "uninstall")
                     editor.Clear();
-                if (state.PausedUntil != 0 || !state.Sites.Any(s => s.Id == activeId && !Exhausted(s)))
+                if (state.PausedUntil != 0 || !state.Sites.Any(s => s.Id == activeId && !Exhausted(SharedLimits.For(s,state.Groups))))
                     activeId = null;
                 var result = Snapshot(now, null);
                 if (request.Action == "settings" || (editing && !useTicket))
@@ -256,12 +263,18 @@ namespace MarsV
                 case "add":
                 case "edit":
                     return SiteRules.Save(candidate.Sites, request);
-                case "delete":
+                case "saveGroup":
+                    return SharedLimits.Save(candidate,request);
+                case "removeGroup":
+                    return SharedLimits.Remove(candidate,request.Id);
                 case "bonus":
+                    Site target=SharedLimits.Target(candidate,request.Id);
+                    return target==null ? "这个网站已不存在。" : RewardState.AddTime(target,request.Minutes);
+                case "delete":
                     Site site = candidate.Sites.Find(s => s.Id == request.Id);
                     if (site == null) return "这个网站已不存在。";
-                    if (request.Action == "bonus") return RewardState.AddTime(site, request.Minutes);
                     candidate.Sites.Remove(site);
+                    SharedLimits.AfterDelete(candidate,site.GroupId);
                     if (candidate.Sites.Count == 0) candidate.Rewards.PendingId = null;
                     break;
                 case "pause":
@@ -292,6 +305,7 @@ namespace MarsV
             var result = new Reply {
                 LocaleCode = state.LocaleCode,
                 Sites = state.Sites.Select(s => s.Copy()).ToList(),
+                Groups = state.Groups.Select(g=>g.Copy()).ToList(),
                 Rewards = state.Rewards.Copy(),
                 Day = state.Day,
                 CanFinish = state.Rewards.CanFinish(state),
@@ -300,7 +314,13 @@ namespace MarsV
                 ActiveId = activeId,
                 PauseSeconds = Remaining(state.PausedUntil, now)
             };
-            foreach (Site s in result.Sites) s.Blocked = result.PauseSeconds == 0 && Exhausted(s);
+            foreach (Site s in result.Groups.Concat(result.Sites))
+            {
+                var budget=result.LimitFor(s);
+                s.Blocked=result.PauseSeconds==0 && Exhausted(budget);
+                s.Finished=budget.Finished;
+                s.FinishedAt=budget.FinishedAt;
+            }
             if (writeError) result.Warning = WriteFailed;
             else if (String.CompareOrdinal(state.Day, DayOf(now)) > 0)
                 result.Warning = "系统日期早于上次使用日期，今日额度暂不重置。";

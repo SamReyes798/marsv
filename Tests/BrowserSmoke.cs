@@ -52,6 +52,11 @@ namespace MarsV
             var engine=new Engine(root);
             var created=engine.Handle(new Request { Action="add", Name="Test", Domain="*.marsv.test", Minutes=1, Password=password });
             if (!created.Ok) return 2;
+            var second=engine.Handle(new Request { Action="add", Name="Second", Domain="second.test", Minutes=10, Password=password });
+            if (!second.Ok) return 2;
+            var group=engine.Handle(new Request { Action="saveGroup",Name="Shared",Minutes=1,Password=password,
+                MemberIds=second.Sites.Where(s=>s.Domain!="bilibili.com").Select(s=>s.Id).ToArray() });
+            if (!group.Ok) return 2;
             var rules=new SiteBlocker(Path.Combine(root,"hosts"),delegate{});
             var service=new Coordinator(engine,rules.Apply);
             engine.Tick("demo.marsv.test",60-browsers*6);
@@ -88,9 +93,10 @@ namespace MarsV
             {
                 if (!File.Exists(path)) continue;
                 var profile=Path.Combine(root, "profile-"+Guid.NewGuid().ToString("N"));
-                string url="http://demo.marsv.test:"+port+"/";
+                var expected=privateMode ? "demo.second.test" : "demo.marsv.test";
+                string url="http://"+expected+":"+port+"/";
                 string flags="--user-data-dir=\""+profile+"\" --no-first-run --no-default-browser-check --disable-sync --disable-features=msEdgeFirstRunExperience,msEdgeFre,msEdgeStartupBoost "+
-                    "--disable-background-networking --no-proxy-server --host-resolver-rules=\"MAP demo.marsv.test 127.0.0.1\" "+
+                    "--disable-background-networking --no-proxy-server --host-resolver-rules=\"MAP "+expected+" 127.0.0.1\" "+
                     (privateMode ? (Path.GetFileName(path)=="msedge.exe" ? "--inprivate " : "--incognito ") : "")+"--new-window "+url;
                 using (var original=Process.Start(new ProcessStartInfo(path,flags) { UseShellExecute=false }))
                 {
@@ -116,7 +122,7 @@ namespace MarsV
                             if(pid!=p.Id) continue;
                             tries++;
                             string host=probe.ReadHost();
-                            if(host=="demo.marsv.test")
+                            if(host==expected)
                             {
                                 good++;
                                 ms+=1000;
@@ -135,7 +141,12 @@ namespace MarsV
             }
             var state=engine.Handle(new Request { Action="status" });
             var site=state.Sites.Find(s=>s.Domain=="marsv.test");
-            if (!site.Blocked || !File.ReadAllText(Path.Combine(root,"hosts")).Contains("demo.marsv.test"))
+            var other=state.Sites.Find(s=>s.Domain=="second.test");
+            string contents=File.ReadAllText(Path.Combine(root,"hosts"));
+            Console.WriteLine("Seconds by site {0} + {1}, shared {2}",site.Seconds,other.Seconds,state.Groups.Single().Seconds);
+            if (!site.Blocked || !other.Blocked || other.Seconds!=browsers*3 ||
+                state.Sites.Any(s=>s.GroupId==null && s.Blocked) || !contents.Contains("demo.marsv.test") ||
+                !contents.Contains("demo.second.test"))
             {
                 Console.Error.WriteLine("Browser samples did not trigger the simulated hosts block");
                 return 1;
@@ -155,7 +166,8 @@ namespace MarsV
             }
             server.Stop();
             var extra=service.Dispatch(new Request{Action="bonus", Id=site.Id, Password=password, Minutes=10},1,1,ms);
-            if (!extra.Ok || File.ReadAllText(Path.Combine(root,"hosts")).Length!=0) return 1;
+            if (!extra.Ok || extra.Sites.Any(s=>s.Blocked) || extra.Groups.Single().Bonus!=10 ||
+                File.ReadAllText(Path.Combine(root,"hosts")).Length!=0) return 1;
             Console.WriteLine("PASS shared quota, simulated block and password-authorized bonus");
             return failures;
         }
@@ -171,14 +183,14 @@ namespace MarsV
             string profile=Path.Combine(root,"windows-"+Guid.NewGuid().ToString("N"));
             string flags="--user-data-dir=\""+profile+"\" --no-first-run --no-default-browser-check --disable-sync "+
                 "--disable-features=msEdgeFirstRunExperience,msEdgeFre,msEdgeStartupBoost --no-proxy-server "+
-                "--host-resolver-rules=\"MAP *.marsv.test 127.0.0.1, MAP free.marsv.test.example 127.0.0.1\" "+
+                "--host-resolver-rules=\"MAP *.marsv.test 127.0.0.1, MAP demo.second.test 127.0.0.1, MAP free.marsv.test.example 127.0.0.1\" "+
                 "--window-size=880,600 --new-window ";
             var windows=new System.Collections.Generic.List<IntPtr>();
             var probe=new BrowserProbe();
             int pid=0;
             try
             {
-                foreach (var host in new[]{"demo.marsv.test","next.demo.marsv.test","free.marsv.test.example"})
+                foreach (var host in new[]{"demo.marsv.test","demo.second.test","free.marsv.test.example"})
                 {
                     using (Process.Start(new ProcessStartInfo(path,flags+"http://"+host+":"+port+"/") {UseShellExecute=false})) {}
                     bool found=false;

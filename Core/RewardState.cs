@@ -39,7 +39,7 @@ namespace MarsV
         internal bool CanFinish(LocalState data)
         {
             // A previous visit that is already out of time cannot earn a flower.
-            return Enabled && data.PausedUntil == 0 && data.Sites.Any(s =>
+            return Enabled && data.PausedUntil == 0 && data.Groups.Concat(data.Sites.Where(s=>s.GroupId==null)).Any(s =>
                 !s.Finished && s.Seconds > s.FinishedAt && s.Seconds < s.LimitSeconds);
         }
 
@@ -87,7 +87,7 @@ namespace MarsV
             {
                 case "finish":
                     if (!CanFinish(data)) return "当前没有可以提前结束的观看。";
-                    foreach (Site site in data.Sites)
+                    foreach (Site site in data.Sites.Concat(data.Groups))
                     {
                         site.Finished = true;
                         site.FinishedAt = site.Seconds;
@@ -110,7 +110,7 @@ namespace MarsV
                         return "申请已处理或已变更，请刷新后重试。";
                     if (request.Action == "approveReward")
                     {
-                        Site target = data.Sites.Find(s => s.Id == request.Id);
+                        Site target = SharedLimits.Target(data,request.Id);
                         if (target == null) return "这个网站已不存在。";
                         if (Flowers < Goal) return "小红花不足。";
                         if (Deferred)

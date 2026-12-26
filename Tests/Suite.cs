@@ -23,6 +23,12 @@ namespace MarsV
             try
             {
                 root=Path.Combine(args[0],"sandbox-"+Guid.NewGuid().ToString("N").Substring(0,10));
+                if (args.Length==2 && args[1]=="--shared")
+                {
+                    SharedTests.Run(Work("shared"));
+                    Console.WriteLine("PASS shared limits");
+                    return 0;
+                }
                 if (args.Length==3 && args[1]=="--fullscreen")
                     return FullscreenFlow.Run(Work("fullscreen"),args[2]);
                 if (args.Length==3 && args[1]=="--reward-playback")
@@ -51,6 +57,8 @@ namespace MarsV
                 Console.WriteLine("PASS WPF reward rules, cancel, confirm, request, password rejection and approval in both languages");
                 ProbeTests.Run(Work("probe"));
                 Console.WriteLine("PASS browser probe");
+                SharedTests.Run(Work("shared"));
+                Console.WriteLine("PASS shared limits");
                 MediaPauseTests.Run(Work("media"));
                 Console.WriteLine("PASS targeted media pause");
                 ParentBonusTests.Run(Work("bonus"));

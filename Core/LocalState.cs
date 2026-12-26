@@ -18,14 +18,16 @@ namespace MarsV
         public long PausedUntil { get; set; }
         public string Day { get; set; }
         public List<Site> Sites { get; set; }
+        public List<Site> Groups { get; set; }
         public RewardState Rewards { get; set; }
 
-        public LocalState() { Rewards = new RewardState(); LocaleCode = Locale.Chinese; }
+        public LocalState() { Rewards = new RewardState(); LocaleCode = Locale.Chinese; Groups=new List<Site>(); }
 
         internal LocalState Copy()
         {
             var copy = (LocalState)MemberwiseClone();
             copy.Sites = Sites.Select(s => s.Copy()).ToList();
+            copy.Groups = Groups.Select(g => g.Copy()).ToList();
             copy.Rewards = Rewards.Copy();
             return copy;
         }
@@ -42,11 +44,11 @@ namespace MarsV
                     DateTimeStyles.None, out day)) return false;
             var ids = new HashSet<string>();
             Guid id;
-            foreach (Site site in Sites)
+            if (Groups==null || Groups.Count>Sites.Count/2) return false;
+            foreach (Site site in Sites.Concat(Groups))
             {
                 if (site == null || !Guid.TryParseExact(site.Id, "N", out id) || !ids.Add(site.Id) ||
-                    !SiteRules.NameValid(site.Name) || site.Domain == null ||
-                    site.Domain != SiteRules.Domain(site.Domain) ||
+                    !SiteRules.NameValid(site.Name) ||
                     site.Minutes < 1 || site.Minutes > SiteRules.MaxMinutes ||
                     site.Bonus < 0 || site.Bonus > SiteRules.MaxMinutes - site.Minutes ||
                     site.FinishedAt < 0 || site.FinishedAt > site.Seconds ||
@@ -54,9 +56,18 @@ namespace MarsV
                     site.ReadyMinutes < 0 || site.ReadyMinutes > site.ReservedMinutes ||
                     site.ReservedMinutes > SiteRules.MaxMinutes - site.Minutes ||
                     site.ReadyMinutes > SiteRules.MaxMinutes - site.Minutes - site.Bonus ||
-                    site.Seconds < 0 || site.Seconds > SiteRules.MaxMinutes * 60) return false;
+                    site.Seconds < 0) return false;
             }
-            return !Sites.Any(site => SiteRules.Overlaps(Sites, site, site.Domain));
+            if (Sites.Any(s=>s.Domain==null || s.Domain!=SiteRules.Domain(s.Domain) ||
+                s.Seconds>SiteRules.MaxMinutes*60 || SiteRules.Overlaps(Sites,s,s.Domain) ||
+                (s.GroupId!=null && !Groups.Any(g=>g.Id==s.GroupId)))) return false;
+            foreach (var group in Groups)
+            {
+                var members=Sites.Where(s=>s.GroupId==group.Id).ToList();
+                if (group.Domain!=null || group.GroupId!=null || members.Count<2 ||
+                    members.Sum(s=>s.Seconds)!=group.Seconds) return false;
+            }
+            return true;
         }
 
         internal static LocalState Read(string file)

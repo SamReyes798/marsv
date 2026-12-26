@@ -13,6 +13,7 @@ namespace MarsV
         public string Id { get; set; }
         public string Name { get; set; }
         public string Domain { get; set; }
+        public string GroupId { get; set; }
         public int Minutes { get; set; }
         public int Bonus { get; set; }
         public int Seconds { get; set; }
@@ -29,6 +30,7 @@ namespace MarsV
 
     internal sealed class Request
     {
+        public string[] MemberIds { get; set; }
         public string Action { get; set; }
         public string EditTicket { get; set; }
         public string LocaleCode { get; set; }
@@ -48,6 +50,9 @@ namespace MarsV
 
     internal sealed class Reply
     {
+        public Reply() { Groups = new List<Site>(); }
+        public List<Site> Groups { get; set; }
+        internal Site LimitFor(Site site) { return SharedLimits.For(site,Groups); }
         public bool Ok { get; set; }
         public string EditTicket { get; set; }
         public bool EditExpired { get; set; }

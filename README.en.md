@@ -2,9 +2,13 @@
 
 [简体中文](https://github.com/SamReyes798/marsv#marsv-网站时间管理) · **English**
 
-MarsV is a free Windows app for families who share a PC. Set a daily time limit for each website, give your child a way to stop early, and let them earn red flowers they can trade for extra time with your approval.
+MarsV is a free Windows app for families who share a PC. Set daily limits for individual sites or groups of sites, give your child a way to stop early, and let them earn red flowers they can trade for extra time with your approval.
 
-[Download MarsV 1.4.3 for Windows x64](https://github.com/SamReyes798/marsv/releases/download/v1.4.3/MarsV-Setup-1.4.3-x64.exe) · [Release notes and SHA-256 checksum](https://github.com/SamReyes798/marsv/releases/tag/v1.4.3)
+[Download MarsV 1.5.0 for Windows x64](https://github.com/SamReyes798/marsv/releases/download/v1.5.0/MarsV-Setup-1.5.0-x64.exe) · [Release notes](https://github.com/SamReyes798/marsv/releases/tag/v1.5.0) · [SHA-256 checksum](https://github.com/SamReyes798/marsv/releases/download/v1.5.0/SHA256SUMS.txt)
+
+**New in 1.5.0 — shared time.** Give Bilibili, Douyin and YouTube a combined allowance of 30 minutes a day. See how much time your child spent on each site and add time to the whole group. [Set up a shared limit](#share-time-across-sites)
+
+<img src="docs/shared-overview-en.png" width="780" alt="The Entertainment group has 10 minutes left out of 30 across three sites">
 
 **Switching languages**
 
@@ -16,7 +20,7 @@ You can keep using the same Windows account. There’s no browser extension to i
 
 ### If my child switches browsers, does the timer start over?
 
-No. Suppose you agree on 30 minutes of Bilibili a day. After 20 minutes in Chrome and 5 minutes in Edge, your child has **5 minutes left**. When time runs out, MarsV restricts access to Bilibili and tries to pause any player it can identify. Other websites keep their own limits.
+No. Suppose you agree on 30 minutes of Bilibili a day. After 20 minutes in Chrome and 5 minutes in Edge, your child has **5 minutes left**. When time runs out, MarsV restricts access to Bilibili and tries to pause any player it can identify. Sites outside a shared group keep their own limits.
 
 If an episode ends with time to spare, your child can choose **I’m done for today** (今天就看到这里), then **Confirm** (确认结束). This ends access to **all managed sites for the rest of the day** and gives up the unused time. Choosing **Let me think** (再想想) cancels the action.
 
@@ -31,9 +35,9 @@ The examples below show a child with three flowers and a parent setting the rewa
 
 ### When can my child use the extra time?
 
-By default, five flowers unlock the option to **Request 10 min** (申请 10 分钟). You choose which site gets the extra time and enter your MarsV password to approve. MarsV deducts the flowers only after approval.
+By default, five flowers unlock the option to **Request 10 min** (申请 10 分钟). Choose an individual site or a shared group and enter your MarsV password to approve. MarsV deducts the flowers only after approval.
 
-Suppose you approve ten extra minutes for Bilibili on Friday. Your child skips Saturday and watches again on Sunday. With the default settings, they get **40 minutes on Sunday** and return to 30 minutes on Monday. You can also choose to grant time on the day you approve the request.
+Suppose you approve ten extra minutes on Friday for a group with a daily limit of 30 minutes. Your child skips Saturday and visits a site in the group on Sunday. With the default settings, the group gets **40 minutes on Sunday** and returns to 30 minutes on Monday. You can also choose to grant time on the day you approve the request.
 
 <details>
 <summary>See how a child requests time and a parent reviews it</summary>
@@ -66,13 +70,21 @@ MarsV is available under the [MIT License](LICENSE). You may use it for free, in
 
 ## Set up rewards
 
-Right-click the MarsV icon in the notification area and open **Settings** (系统设置) → **Rewards** (成长奖励) → **Reward rules** (奖励规则). You can turn rewards on or off, set a goal of 1–365 flowers, and choose 1–1,440 bonus minutes. A site’s daily allowance, including extra time, cannot exceed 1,440 minutes. If approval would exceed that limit, the child keeps the flowers.
+Right-click the MarsV icon in the notification area and open **Settings** (系统设置) → **Rewards** (成长奖励) → **Reward rules** (奖励规则). You can turn rewards on or off, set a goal of 1–365 flowers, and choose 1–1,440 bonus minutes. The daily allowance for a site or shared group, including extra time, cannot exceed 1,440 minutes. If approval would exceed that limit, the child keeps the flowers.
 
 The option to finish early appears once the child has used a managed site that still has time left. You can also use **Give a flower** (手动送花) to recognize a day your child chose to skip watching. Both ways of earning a flower share the same daily limit. Flowers carry over without a daily streak.
 
-Your child can have one pending request at a time. In **Requests** (兑换审批), choose the site and select **Approve** (批准兑换) or **Decline** (暂不批准). Saving rules, giving a flower, and reviewing a request each require the MarsV password. Declining, changing the reward terms, or disabling rewards clears the pending request without taking away flowers. Disabling rewards hides the child’s reward panel and preserves any approved time.
+Your child can have one pending request at a time. In **Requests** (兑换审批), choose an individual site or a shared group and select **Approve** (批准兑换) or **Decline** (暂不批准). Saving rules, giving a flower, and reviewing a request each require the MarsV password. Declining, changing the reward terms, or disabling rewards clears the pending request without taking away flowers. Disabling rewards hides the child’s reward panel and preserves any approved time.
 
-**Next viewing day** (下一个观看日) saves the bonus for the first timed visit to the chosen site on a later date. **Day of approval** (批准当天) adds the time immediately. If your child has already finished for the day, a same-day bonus or manual extension reopens only the chosen site for the newly granted minutes.
+**Next viewing day** (下一个观看日) saves the bonus for the first timed visit to the chosen site or any site in the chosen group on a later date. **Day of approval** (批准当天) adds the time immediately. If your child has already finished for the day, a same-day bonus or manual extension reopens only the chosen site or group for the newly granted minutes.
+
+## Share time across sites
+
+In **Settings**, add the sites first, then select **Share time**. Create a group called “Video”, select Bilibili, Douyin and YouTube, and set a daily limit of 30 minutes. After 12 minutes on Bilibili and 8 on Douyin, your child has 10 minutes left across all three sites. When time runs out, all three are restricted together. A single extension reopens the group.
+
+<img src="docs/shared-time-en.png" width="480" alt="Three sites selected with 20 minutes used and 10 minutes remaining today">
+
+You can create several groups. Each needs at least two sites, and each site can belong to only one group. Only the group limit applies while a site is in a group. Changing membership recalculates today's total using the current members’ usage. Sites that leave keep today's usage and return to their individual limits. Dissolving a group cancels its extra time and reserved rewards. Deleting a site dissolves the group if fewer than two sites remain.
 
 ## Manage daily limits
 
@@ -82,7 +94,7 @@ Right-click the MarsV icon and select **Settings** (系统设置). Enter your Ma
 
 **Add time** (加时). Choose a preset or enter a number of minutes. A manual extension applies only to today. Daily allowances reset at midnight according to the PC’s local date.
 
-**Password protection.** You can add and edit sites and daily limits for five minutes after opening Settings with your password. Saving does not extend this window. Closing Settings ends access immediately. If time runs out while editing, your entries stay in place while you enter your password again. Removing a site, adding time, pausing or resuming protection, changing the password, stopping protection and uninstalling each require your password. Five consecutive incorrect attempts trigger a 60-second lockout. Viewing usage and closing the child’s window require no password.
+**Password protection.** You can add and edit sites, shared groups and daily limits for five minutes after opening Settings with your password. Saving does not extend this window. Closing Settings ends access immediately. If time runs out while editing, your entries stay in place while you enter your password again. Removing a site, dissolving a group, adding time, pausing or resuming protection, changing the password, stopping protection and uninstalling each require your password. Five consecutive incorrect attempts trigger a 60-second lockout. Viewing usage and closing the child’s window require no password.
 
 **Stop protection** (安全与退出 → 停止保护并退出). This removes MarsV’s restrictions and stops its service. Opening MarsV again or restarting Windows starts the service again. Starting it manually may require Windows administrator approval.
 
@@ -90,7 +102,7 @@ Right-click the MarsV icon and select **Settings** (系统设置). Enter your Ma
 
 ## What MarsV can detect and block
 
-MarsV counts time when it can identify a managed site in the foreground browser. Native picture-in-picture in Chrome and Edge can continue to count after you switch tabs if MarsV can verify the original player. If the foreground page and the floating player share a rule, each second counts once. Different rules accrue time independently.
+MarsV counts time when it can identify a managed site in the foreground browser. Native picture-in-picture in Chrome and Edge can continue to count after you switch tabs if MarsV can verify the original player. If the foreground page and the floating player share a limit, each second counts once and is recorded against the foreground site. Different limits accrue time independently.
 
 MarsV samples the active local desktop session. It skips ordinary background tabs, unidentified windows, and time while the PC is locked or asleep. Switching windows can introduce about a second of variation. A sudden loss of power can lose the most recent few seconds of usage.
 

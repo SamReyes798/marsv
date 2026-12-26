@@ -20,7 +20,7 @@ namespace MarsV
             milliseconds = clock ?? (() => timer.ElapsedMilliseconds);
         }
 
-        internal static bool IsEdit(string action) { return action == "add" || action == "edit"; }
+        internal static bool IsEdit(string action) { return action == "add" || action == "edit" || action == "saveGroup"; }
 
         internal string Open(int sessionId, int pid)
         {

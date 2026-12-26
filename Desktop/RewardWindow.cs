@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -161,29 +162,31 @@ namespace MarsV
                     Lang.Pick("开启成长奖励后，孩子可以攒花申请兑换。","Turn on rewards so your child can earn flowers and request time."),14,Ui.Muted,382);
                 return;
             }
-            Ui.Place(page,Ui.Text(Lang.Pick("选择加时的网站","Choose a site"),15,Ui.Ink,true),30,245);
+            Ui.Place(page,Ui.Text(Lang.Pick("选择加时对象","Choose a limit"),15,Ui.Ink,true),30,245);
             Ui.Place(page,Ui.Text(Lang.Format("批准后扣除 {0} 朵，暂不批准则全部保留。",state.Goal==1 ? "Only approval uses 1 flower." : "Only approval uses {0} flowers.",state.Goal),13,Ui.Muted),198,247);
             var list=new StackPanel();
             var holder=Ui.Place(page,Ui.Box(508,118,Ui.Surface,10,true),30,278);
             holder.Padding=new Thickness(8,5,6,5);
             holder.Child=new ScrollViewer { Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled };
-            foreach (var site in data.Sites)
+            var options=data.Groups.Concat(data.Sites.Where(s=>s.GroupId==null)).ToList();
+            foreach (var site in options)
             {
                 var label=Ui.Text(Lang.SiteName(site),14,Ui.Ink,true);
                 label.Width=178;
-                var host=Ui.Text(site.Domain,13,Ui.Muted);
+                var host=Ui.Text(site.Domain ?? Lang.Format("共享组 · {0} 个网站","Shared group · {0} sites",
+                    data.Sites.Count(s=>s.GroupId==site.Id)),13,Ui.Muted);
                 host.Width=234;
                 var choice=new RadioButton { Content=Ui.Row(label,host), Padding=new Thickness(8,0,0,0),
                     Margin=new Thickness(8,0,0,0),Height=35,VerticalContentAlignment=VerticalAlignment.Center,
-                    Cursor=Cursors.Hand, ToolTip=Lang.SiteName(site)+"   "+site.Domain };
-                AutomationProperties.SetName(choice,Lang.SiteName(site)+" "+site.Domain);
+                    Cursor=Cursors.Hand, ToolTip=Lang.SiteName(site)+"   "+host.Text };
+                AutomationProperties.SetName(choice,Lang.SiteName(site)+" "+host.Text);
                 choice.Checked+=delegate { selected=site; };
                 list.Children.Add(choice);
-                choice.IsChecked=data.Sites.Count==1;
+                choice.IsChecked=options.Count==1;
             }
-            string timing=state.Deferred ? Lang.Format("预存 {0} 分钟。从明天起，首次访问所选网站时自动加时。","Save {0} min for the first visit to this site on a future day.",state.Minutes) :
-                Lang.Format("今天立即增加 {0} 分钟。已主动结束的网站也会重新开放。","Add {0} min today and reopen the site if viewing ended early.",state.Minutes);
+            string timing=state.Deferred ? Lang.Format("预存 {0} 分钟，从明天起首次访问该网站或组内网站时生效。","Save {0} min for the next viewing day on this site or group.",state.Minutes) :
+                Lang.Format("今天立即增加 {0} 分钟。选择共享组时整组可用。","Add {0} min today to the selected site or group.",state.Minutes);
             Ui.Place(page,Ui.Text(timing,13,Ui.Accent),30,414);
             Authorize(Lang.Pick("批准兑换","Approve"),"approveReward");
         }
@@ -225,7 +228,7 @@ namespace MarsV
             }
             if (action=="approveReward")
             {
-                if (selected==null) { password.Clear(); Notice(Lang.Pick("请先选择要加时的网站。","Choose a site for the extra time.")); return; }
+                if (selected==null) { password.Clear(); Notice(Lang.Pick("请先选择网站或共享组。","Choose a site or a shared group.")); return; }
                 request.Id=selected.Id;
             }
             if (password.Password.Length==0) { Notice(Lang.Pick("请输入软件管理员密码。","Enter your MarsV administrator password.")); password.Focus(); return; }

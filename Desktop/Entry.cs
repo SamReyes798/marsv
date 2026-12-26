@@ -10,7 +10,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyProduct("MarsV")]
 [assembly: AssemblyTitle("MarsV")]
-[assembly: AssemblyVersion("1.4.3.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
 
 namespace MarsV
 {
